@@ -54,6 +54,11 @@
     <control>pointing</control>
   </supports>
   <releases>
+    <release version="1.0.1" date="2026-12-03">
+      <description>
+        <p>Switching away from the open picker no longer leaves it holding the keyboard.</p>
+      </description>
+    </release>
     <release version="1.0.0" date="2026-12-03">
       <description>
         <p>First public release.</p>

@@ -2,6 +2,7 @@
 
 #include <QDBusContext>
 #include <QDBusObjectPath>
+#include <QList>
 #include <QObject>
 #include <QVariantMap>
 
@@ -43,9 +44,13 @@ private:
     void request(const QString &method, const QList<QVariant> &leadingArguments, QVariantMap options);
     void fail(const QString &reason);
     void sendKeys();
+    void sendNextStroke();
+    void setStep(Step step);
 
     Step m_step = Step::Idle;
     bool m_pasteWanted = false;
+    /** Key events of the paste in progress that are still to be sent, as (evdev code, state). */
+    QList<std::pair<int, uint>> m_strokes;
     int m_requestCount = 0;
     QString m_pendingRequestPath;
     QString m_restoreToken;

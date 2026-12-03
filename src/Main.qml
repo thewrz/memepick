@@ -20,7 +20,9 @@ Window {
         picker.choose(grid.currentIndex, asFile);
     }
 
-    visible: picker.open
+    // Set from picker.open below rather than bound: the compositor may close the surface on its
+    // own, and an assignment made on its behalf would silently destroy a binding.
+    visible: false
     color: "transparent"
     flags: Qt.FramelessWindowHint
 
@@ -33,8 +35,67 @@ Window {
     LayerShell.Window.exclusionZone: -1
     LayerShell.Window.wantsToBeOnActiveScreen: true
 
+    LoggingCategory {
+        id: log
+
+        name: "memepick.overlay"
+        defaultLogLevel: LoggingCategory.Info
+    }
+
+    Connections {
+        target: picker
+
+        function onOpenChanged() {
+            root.visible = picker.open;
+        }
+    }
+
+    // Escape must work wherever focus is: the overlay holds the keyboard exclusively, so without
+    // it there would be no key left to give the keyboard back.
+    Shortcut {
+        sequences: [StandardKey.Cancel]
+        context: Qt.ApplicationShortcut
+        enabled: root.visible
+        onActivated: picker.dismiss()
+    }
+
+    // Switching away (Alt+Tab, clicking a notification, a window raising itself) has to close the
+    // overlay. Left open it stays on top, and because it claims the keyboard exclusively the
+    // compositor hands the keyboard straight back to it, away from the window just switched to.
+    onActiveChanged: {
+        console.info(log, "window", active ? "has keyboard focus" : "lost keyboard focus", "- visible:", visible);
+        if (active) {
+            focusLost.stop();
+        } else if (visible) {
+            focusLost.restart();
+        }
+    }
+
+    Timer {
+        id: focusLost
+
+        // Long enough to ignore a blink of focus, far shorter than anyone can switch back.
+        interval: 100
+        onTriggered: {
+            if (root.visible && !root.active) {
+                console.info(log, "keyboard focus went elsewhere; closing instead of taking it back");
+                picker.dismiss();
+            }
+        }
+    }
+    onActiveFocusItemChanged: {
+        // No item has focus while the window itself does not; that is not a stray focus.
+        if (!visible || !active || activeFocusItem === search) {
+            return;
+        }
+        console.info(log, "focus inside the overlay moved to", activeFocusItem, "- returning it to the search field");
+        search.forceActiveFocus();
+    }
+
     onVisibleChanged: {
+        console.info(log, "window", visible ? "shown" : "hidden");
         if (!visible) {
+            picker.overlayClosedExternally();
             return;
         }
         search.clear();
@@ -126,7 +187,6 @@ Window {
                     }
                     onTextChanged: picker.query = text
 
-                    Keys.onEscapePressed: picker.dismiss()
                     Keys.onUpPressed: root.grid.moveCurrentIndexUp()
                     Keys.onDownPressed: root.grid.moveCurrentIndexDown()
                     Keys.onLeftPressed: root.grid.moveCurrentIndexLeft()
