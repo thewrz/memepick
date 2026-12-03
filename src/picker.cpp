@@ -53,6 +53,7 @@ Picker::Picker(MediaModel *media, GifModel *gifs, EmojiModel *emoji, FavoritesMo
     , m_mode(localMode)
     , m_paste(new PortalPaste(Settings::restoreToken(), this))
     , m_fetcher(new GifFetcher(gifPasteDirectory(), {}, this))
+    , m_gifForm(GifPaste::formFromName(Settings::gifForm()))
 {
     m_model->setDirectories(Settings::directories());
     connect(m_paste, &PortalPaste::restoreTokenChanged, this, &Settings::setRestoreToken);
@@ -69,7 +70,7 @@ Picker::Picker(MediaModel *media, GifModel *gifs, EmojiModel *emoji, FavoritesMo
     connect(m_fetcher, &GifFetcher::fetched, this, &Picker::pasteFetchedGif);
     connect(m_fetcher, &GifFetcher::failed, this, [this](const QString &reason) {
         m_pendingGif.reset();
-        setNotice(tr("The GIF could not be downloaded: %1. Shift+Enter pastes its link instead.").arg(reason));
+        setNotice(tr("It could not be downloaded: %1.").arg(reason));
     });
     m_paste->prepare();
 }
@@ -114,6 +115,31 @@ void Picker::removeDirectory(const QString &directory)
 bool Picker::isGifKeySet() const
 {
     return m_gifs->isConfigured();
+}
+
+QString Picker::gifForm() const
+{
+    return GifPaste::formName(m_gifForm);
+}
+
+void Picker::setGifForm(const QString &form)
+{
+    const GifPaste::Form chosen = GifPaste::formFromName(form);
+    if (chosen == m_gifForm) {
+        return;
+    }
+    m_gifForm = chosen;
+    Settings::setGifForm(GifPaste::formName(chosen));
+    Q_EMIT gifFormChanged();
+}
+
+QStringList Picker::gifFormOrder() const
+{
+    QStringList names;
+    for (const GifPaste::Form form : GifPaste::formOrder(m_gifForm)) {
+        names.append(GifPaste::formName(form));
+    }
+    return names;
 }
 
 QString Picker::configFile() const
@@ -209,10 +235,10 @@ void Picker::overlayClosedExternally()
     }
 }
 
-void Picker::choose(int row, bool alternate)
+void Picker::choose(int row, int modifiers)
 {
     if (const auto favorite = favoriteAt(row)) {
-        chooseFavorite(*favorite, alternate);
+        chooseFavorite(*favorite, Qt::KeyboardModifiers::fromInt(modifiers));
     }
 }
 
@@ -223,7 +249,7 @@ std::optional<Favorite> Picker::favoriteAt(int row) const
     }
     if (m_mode == gifMode) {
         const auto gif = m_gifs->itemAt(row);
-        return gif ? std::optional<Favorite>({gifType, gif->slug, Klipy::caption(*gif), {}, gif->still.toString(), gif->link.toString()}) : std::nullopt;
+        return gif ? std::optional<Favorite>({gifType, gif->slug, Klipy::caption(*gif), {}, gif->still.toString(), gif->link.toString(), gif->video.toString()}) : std::nullopt;
     }
     if (m_mode == emojiMode) {
         const auto emoji = m_emoji->itemAt(row);
@@ -233,11 +259,11 @@ std::optional<Favorite> Picker::favoriteAt(int row) const
     return item ? std::optional<Favorite>({mediaType, item->path, MediaIndex::caption(*item), MediaIndex::kindName(item->kind)}) : std::nullopt;
 }
 
-void Picker::chooseFavorite(const Favorite &favorite, bool alternate)
+void Picker::chooseFavorite(const Favorite &favorite, Qt::KeyboardModifiers modifiers)
 {
-    qCInfo(lcOverlay).noquote() << "picked a" << favorite.type << "item in mode" << m_mode << (alternate ? "(other form)" : "");
+    qCInfo(lcOverlay).noquote() << "picked a" << favorite.type << "item in mode" << m_mode << "with modifiers" << modifiers.toInt();
     if (favorite.type == gifType) {
-        chooseGif(favorite, alternate);
+        chooseGif(favorite, GifPaste::formFor(m_gifForm, modifiers));
         return;
     }
     abandonGifDownload();
@@ -247,7 +273,8 @@ void Picker::chooseFavorite(const Favorite &favorite, bool alternate)
             return;
         }
         const MediaItem item{favorite.id, {}, MediaIndex::kindFromName(favorite.kind), {}};
-        copyAndPaste(ClipboardPayload::build(item, alternate ? ClipboardPayload::Form::File : ClipboardPayload::Form::Auto).release());
+        const bool asFile = modifiers.testFlag(Qt::ShiftModifier);
+        copyAndPaste(ClipboardPayload::build(item, asFile ? ClipboardPayload::Form::File : ClipboardPayload::Form::Auto).release());
         return;
     }
     auto *text = new QMimeData;
@@ -255,26 +282,27 @@ void Picker::chooseFavorite(const Favorite &favorite, bool alternate)
     copyAndPaste(text);
 }
 
-void Picker::chooseGif(const Favorite &gif, bool asLink)
+void Picker::chooseGif(const Favorite &gif, GifPaste::Form form)
 {
     abandonGifDownload();
-    if (asLink) {
+    if (form == GifPaste::Form::Link) {
         auto *text = new QMimeData;
         text->setText(gif.link);
         m_gifs->registerShare(gif.id, m_query);
         copyAndPaste(text);
         return;
     }
-    const QUrl link(gif.link);
-    if (!GifPaste::isFetchable(link)) {
-        setNotice(tr("This GIF cannot be downloaded. Shift+Enter pastes its link instead."));
+    const bool asVideo = form == GifPaste::Form::Video;
+    const QUrl source(asVideo ? gif.video : gif.link);
+    if (!GifPaste::isFetchable(source)) {
+        setNotice(asVideo ? tr("There is no video of this GIF to paste. One starred a while ago has to be starred again.") : tr("This GIF cannot be downloaded."));
         return;
     }
-    // Many apps show a pasted link as just a link, so the GIF itself is fetched and pasted the
-    // way a local one is. The overlay stays open meanwhile: only the focused window may copy.
-    m_pendingGif = PendingGif{gif.id, m_query};
-    setNotice(tr("Downloading the GIF…"));
-    m_fetcher->fetch(link, gif.id);
+    // The file itself is fetched and pasted the way a local one is. The overlay stays open
+    // meanwhile: only the focused window may copy.
+    m_pendingGif = PendingGif{gif.id, m_query, asVideo ? MediaKind::Video : MediaKind::Animated};
+    setNotice(asVideo ? tr("Downloading the video…") : tr("Downloading the GIF…"));
+    m_fetcher->fetch(source, gif.id, form);
 }
 
 void Picker::pasteFetchedGif(const QString &path)
@@ -284,7 +312,7 @@ void Picker::pasteFetchedGif(const QString &path)
     }
     const PendingGif gif = *std::exchange(m_pendingGif, std::nullopt);
     m_gifs->registerShare(gif.slug, gif.query);
-    const MediaItem item{path, {}, MediaKind::Animated, {}};
+    const MediaItem item{path, {}, gif.kind, {}};
     copyAndPaste(ClipboardPayload::build(item, ClipboardPayload::Form::Auto).release());
 }
 

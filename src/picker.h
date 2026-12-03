@@ -1,6 +1,8 @@
 #pragma once
 
 #include "favorites.h"
+#include "gifpaste.h"
+#include "mediaitem.h"
 
 #include <QObject>
 #include <optional>
@@ -20,6 +22,10 @@ class Picker : public QObject
     Q_PROPERTY(bool open READ isOpen NOTIFY openChanged)
     Q_PROPERTY(QStringList directories READ directories WRITE setDirectories NOTIFY directoriesChanged)
     Q_PROPERTY(bool gifKeySet READ isGifKeySet NOTIFY gifKeyChanged)
+    /** The form an online GIF is pasted in on a plain Enter: "gif", "video" or "link". */
+    Q_PROPERTY(QString gifForm READ gifForm WRITE setGifForm NOTIFY gifFormChanged)
+    /** The forms as Enter, Shift+Enter and Ctrl+Enter paste them, for the key hints. */
+    Q_PROPERTY(QStringList gifFormOrder READ gifFormOrder NOTIFY gifFormChanged)
     Q_PROPERTY(QString configFile READ configFile CONSTANT)
     Q_PROPERTY(QString notice READ notice NOTIFY noticeChanged)
     Q_PROPERTY(QStringList modes READ modes CONSTANT)
@@ -38,6 +44,9 @@ public:
     Q_INVOKABLE void addDirectory(const QString &directory);
     Q_INVOKABLE void removeDirectory(const QString &directory);
     bool isGifKeySet() const;
+    QString gifForm() const;
+    void setGifForm(const QString &form);
+    QStringList gifFormOrder() const;
     QString configFile() const;
     /** The last problem worth telling the user about; empty when there is none. */
     QString notice() const;
@@ -62,10 +71,11 @@ public:
     Q_INVOKABLE void overlayClosedExternally();
     /**
      * Copies the active mode's item at @p row, closes the overlay and pastes into the window
-     * behind it. @p alternate asks for the item's other form: a local file as a file reference
-     * instead of image data, an online GIF as its link instead of the downloaded image.
+     * behind it. @p modifiers are the keys held (Qt::KeyboardModifiers): Shift pastes a local
+     * file as a file reference instead of image data; for an online GIF, Shift and Ctrl paste
+     * the second and third of gifFormOrder().
      */
-    Q_INVOKABLE void choose(int row, bool alternate);
+    Q_INVOKABLE void choose(int row, int modifiers);
     Q_INVOKABLE void setGifKey(const QString &key);
     /** Closes the overlay and asks for the settings window. */
     Q_INVOKABLE void openSettings();
@@ -81,6 +91,7 @@ Q_SIGNALS:
     void openChanged();
     void directoriesChanged();
     void gifKeyChanged();
+    void gifFormChanged();
     void settingsRequested();
     void noticeChanged();
     void modeChanged();
@@ -92,8 +103,8 @@ private:
     void setNotice(const QString &notice);
 
     void copyAndPaste(QMimeData *contents);
-    void chooseFavorite(const Favorite &favorite, bool alternate);
-    void chooseGif(const Favorite &gif, bool asLink);
+    void chooseFavorite(const Favorite &favorite, Qt::KeyboardModifiers modifiers);
+    void chooseGif(const Favorite &gif, GifPaste::Form form);
     void pasteFetchedGif(const QString &path);
     void abandonGifDownload();
     std::optional<Favorite> favoriteAt(int row) const;
@@ -107,10 +118,12 @@ private:
     QString m_query;
     PortalPaste *m_paste;
     GifFetcher *m_fetcher;
-    /** The GIF being downloaded for a paste, and the query it was found with. */
+    GifPaste::Form m_gifForm;
+    /** The GIF being downloaded for a paste, the query it was found with, and what it will be pasted as. */
     struct PendingGif {
         QString slug;
         QString query;
+        MediaKind kind;
     };
     std::optional<PendingGif> m_pendingGif;
     bool m_open = false;

@@ -17,7 +17,7 @@ GifFetcher::GifFetcher(const QString &directory, GifPaste::Limits limits, QObjec
     });
 }
 
-void GifFetcher::fetch(const QUrl &url, const QString &slug)
+void GifFetcher::fetch(const QUrl &url, const QString &slug, GifPaste::Form form)
 {
     cancel();
     QNetworkReply *reply = m_network.get(QNetworkRequest(url));
@@ -29,7 +29,7 @@ void GifFetcher::fetch(const QUrl &url, const QString &slug)
             giveUp(tr("it is larger than %1 MB").arg(m_limits.maxBytes / (1024 * 1024)));
         }
     });
-    connect(reply, &QNetworkReply::finished, this, [this, reply, slug] {
+    connect(reply, &QNetworkReply::finished, this, [this, reply, slug, form] {
         reply->deleteLater();
         // A download that was given up on was aborted on purpose; its outcome is of no interest.
         if (reply != m_reply) {
@@ -37,7 +37,7 @@ void GifFetcher::fetch(const QUrl &url, const QString &slug)
         }
         m_reply = nullptr;
         m_deadline.stop();
-        finish(reply, slug);
+        finish(reply, slug, form);
     });
 }
 
@@ -56,7 +56,7 @@ bool GifFetcher::isBusy() const
     return m_reply;
 }
 
-void GifFetcher::finish(QNetworkReply *reply, const QString &slug)
+void GifFetcher::finish(QNetworkReply *reply, const QString &slug, GifPaste::Form form)
 {
     if (reply->error() != QNetworkReply::NoError) {
         Q_EMIT failed(NetworkFailure::describe(reply));
@@ -67,11 +67,11 @@ void GifFetcher::finish(QNetworkReply *reply, const QString &slug)
         Q_EMIT failed(tr("it is larger than %1 MB").arg(m_limits.maxBytes / (1024 * 1024)));
         return;
     }
-    if (!GifPaste::isGif(bytes)) {
-        Q_EMIT failed(tr("what came back is not a GIF"));
+    if (!GifPaste::matches(form, bytes)) {
+        Q_EMIT failed(form == GifPaste::Form::Video ? tr("what came back is not a video") : tr("what came back is not a GIF"));
         return;
     }
-    const auto path = GifPaste::store(m_directory, slug, bytes);
+    const auto path = GifPaste::store(m_directory, slug, form, bytes);
     if (!path) {
         Q_EMIT failed(tr("it could not be written to %1").arg(m_directory));
         return;

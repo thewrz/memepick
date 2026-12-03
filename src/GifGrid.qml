@@ -36,7 +36,7 @@ GridView {
         playSource: play
         starred: picker.favoritesRevision >= 0 && picker.isFavorite("gif", slug)
         onHovered: grid.currentIndex = index
-        onChosen: alternate => picker.choose(index, alternate)
+        onChosen: modifiers => picker.choose(index, modifiers)
         onStarToggled: picker.toggleFavorite(index)
     }
 

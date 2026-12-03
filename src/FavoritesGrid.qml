@@ -30,7 +30,7 @@ GridView {
                 current: GridView.isCurrentItem && grid.live
                 starred: true
                 onHovered: grid.currentIndex = index
-                onChosen: alternate => picker.choose(index, alternate)
+                onChosen: modifiers => picker.choose(index, modifiers)
                 onStarToggled: picker.toggleFavorite(index)
             }
         }
@@ -47,7 +47,7 @@ GridView {
                 starred: true
                 playSource: play
                 onHovered: grid.currentIndex = index
-                onChosen: alternate => picker.choose(index, alternate)
+                onChosen: modifiers => picker.choose(index, modifiers)
                 onStarToggled: picker.toggleFavorite(index)
             }
         }
@@ -61,7 +61,7 @@ GridView {
                 current: GridView.isCurrentItem && grid.live
                 starred: true
                 onHovered: grid.currentIndex = index
-                onChosen: picker.choose(index, false)
+                onChosen: picker.choose(index, Qt.NoModifier)
                 onStarToggled: picker.toggleFavorite(index)
             }
         }

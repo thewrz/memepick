@@ -9,9 +9,16 @@ All notable changes to this project are documented here. The format follows
 ### Changed
 
 - A GIF picked in GIF mode (or a starred one) is downloaded and pasted as a file, like a local
-  GIF, so it shows up animated in apps that display a pasted link as just a link. `Shift+Enter`
-  pastes the link as before. A download that fails, takes longer than 15 seconds or is larger
-  than 20 MB says so in the picker, which stays open.
+  GIF, so it shows up animated in apps that display a pasted link as just a link. A download
+  that fails, takes longer than 15 seconds or is larger than 20 MB says so in the picker, which
+  stays open.
+
+### Added
+
+- An online GIF can also be pasted as a video (a small silent MP4), for apps that reduce a GIF
+  file to a single frame, or as its link. The settings choose which form `Enter` pastes;
+  `Shift+Enter` and `Ctrl+Enter` paste the other two. GIFs starred earlier have to be starred
+  again before they can be pasted as a video.
 
 ## [Unreleased]
 

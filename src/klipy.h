@@ -17,8 +17,10 @@ struct GifResult {
     QUrl still;
     /** A small animation, played while the tile is selected. */
     QUrl animated;
-    /** The full-size GIF; this URL is what gets pasted. */
+    /** The full-size GIF; this is what gets pasted, as a file or as this URL. */
     QUrl link;
+    /** The same animation as an MP4, for apps that only keep motion in videos. May be missing. */
+    QUrl video;
 };
 
 /** Request building and response parsing for the KLIPY GIF API (https://docs.klipy.com). */

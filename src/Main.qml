@@ -16,8 +16,14 @@ Window {
         })
     readonly property color hairline: Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.14)
 
-    function chooseCurrent(alternate: bool) {
-        picker.choose(grid.currentIndex, alternate);
+    readonly property var gifFormLabels: ({
+            "gif": qsTr("GIF"),
+            "video": qsTr("video"),
+            "link": qsTr("link")
+        })
+
+    function chooseCurrent(modifiers: int) {
+        picker.choose(grid.currentIndex, modifiers);
     }
 
     // Set from picker.open below rather than bound: the compositor may close the surface on its
@@ -199,8 +205,8 @@ Window {
                     }
                     Keys.onTabPressed: picker.cycleMode(1)
                     Keys.onBacktabPressed: picker.cycleMode(-1)
-                    Keys.onReturnPressed: event => root.chooseCurrent(event.modifiers & Qt.ShiftModifier)
-                    Keys.onEnterPressed: event => root.chooseCurrent(event.modifiers & Qt.ShiftModifier)
+                    Keys.onReturnPressed: event => root.chooseCurrent(event.modifiers)
+                    Keys.onEnterPressed: event => root.chooseCurrent(event.modifiers)
                 }
 
                 Repeater {
@@ -261,7 +267,8 @@ Window {
                     color: Kirigami.Theme.disabledTextColor
                     text: {
                         if (picker.mode === "gif") {
-                            return qsTr("%1/%2 searches left   ⇥ mode   ↵ paste   ⇧↵ as link   ^D star   esc close").arg(gifModel.requestsLeft).arg(gifModel.requestLimit);
+                            const forms = picker.gifFormOrder.map(form => root.gifFormLabels[form]);
+                            return qsTr("%1/%2 searches left   ⇥ mode   ↵ %3   ⇧↵ %4   ^↵ %5   ^D star   esc close").arg(gifModel.requestsLeft).arg(gifModel.requestLimit).arg(forms[0]).arg(forms[1]).arg(forms[2]);
                         }
                         if (picker.mode === "emoji") {
                             return qsTr("⇥ mode   ↵ paste   ^D star   esc close");
