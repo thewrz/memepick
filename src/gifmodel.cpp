@@ -12,8 +12,16 @@ namespace
 {
 Q_LOGGING_CATEGORY(lcGif, "memepick.gif")
 
-/** Long enough that a word typed at normal speed is one request, not one per letter. */
-constexpr auto typingPause = 350ms;
+/** KLIPY's allowance for a test key. */
+constexpr int requestsPerHour = 100;
+constexpr auto budgetWindow = 1h;
+/** How long an answer stands in for a fresh request. */
+constexpr auto answerLifetime = 1h;
+
+QString answerKey(const QString &query, int page)
+{
+    return QString::number(page) + QLatin1Char('\n') + query;
+}
 constexpr auto requestTimeout = 10s;
 
 /**
@@ -34,10 +42,10 @@ QString describeFailure(const QNetworkReply *reply)
 GifModel::GifModel(const QString &key, QObject *parent)
     : QAbstractListModel(parent)
     , m_key(key)
+    , m_budget(requestsPerHour, budgetWindow)
 {
     m_network.setTransferTimeout(requestTimeout);
     m_typingPause.setSingleShot(true);
-    m_typingPause.setInterval(typingPause);
     connect(&m_typingPause, &QTimer::timeout, this, &GifModel::refreshIfStale);
 }
 
@@ -76,14 +84,9 @@ QHash<int, QByteArray> GifModel::roleNames() const
             {ThumbnailRole, "thumbnail"}, {PlayRole, "play"},       {SlugRole, "slug"}};
 }
 
-bool GifModel::canFetchMore(const QModelIndex &parent) const
+void GifModel::loadMore()
 {
-    return !parent.isValid() && m_active && m_hasNext && !m_reply;
-}
-
-void GifModel::fetchMore(const QModelIndex &parent)
-{
-    if (canFetchMore(parent)) {
+    if (m_active && m_hasNext && !m_reply && m_shownQuery == m_query) {
         request(m_page + 1);
     }
 }
@@ -103,6 +106,16 @@ QString GifModel::error() const
     return m_error;
 }
 
+int GifModel::requestsLeft() const
+{
+    return m_budget.remaining(QDateTime::currentDateTime());
+}
+
+int GifModel::requestLimit() const
+{
+    return m_budget.limit();
+}
+
 void GifModel::setKey(const QString &key)
 {
     if (key == m_key) {
@@ -110,15 +123,16 @@ void GifModel::setKey(const QString &key)
     }
     m_key = key;
     m_answered = false;
+    m_answers.clear();
     Q_EMIT configuredChanged();
     refreshIfStale();
 }
 
 void GifModel::setQuery(const QString &query)
 {
-    m_query = query.trimmed();
+    m_query = Klipy::effectiveQuery(query);
     if (m_active) {
-        m_typingPause.start();
+        m_typingPause.start(Klipy::typingPause(m_query));
     }
 }
 
@@ -126,6 +140,8 @@ void GifModel::setActive(bool active)
 {
     m_active = active;
     if (active) {
+        // Time has passed since the overlay was last open; the allowance may have refilled.
+        Q_EMIT budgetChanged();
         refreshIfStale();
     } else {
         m_typingPause.stop();
@@ -139,7 +155,8 @@ std::optional<GifResult> GifModel::itemAt(int row) const
 
 void GifModel::registerShare(const QString &slug, const QString &query)
 {
-    if (!isConfigured()) {
+    // Courtesy reporting never takes the last of the allowance from an actual search.
+    if (!isConfigured() || requestsLeft() <= 1 || !spendRequest()) {
         return;
     }
     QNetworkRequest request(Klipy::shareUrl(m_key, slug));
@@ -163,10 +180,25 @@ void GifModel::refreshIfStale()
 
 void GifModel::request(int page)
 {
-    if (m_reply) {
-        m_reply->abort();
+    if (QNetworkReply *superseded = m_reply) {
+        // Forget it before aborting: abort() reports "finished" synchronously, and by then the
+        // reply must no longer look like the current one.
+        m_reply = nullptr;
+        superseded->abort();
+        Q_EMIT loadingChanged();
     }
     const QString query = m_query;
+    const Answer *known = m_answers.object(answerKey(query, page));
+    if (known && known->received.secsTo(QDateTime::currentDateTime()) < std::chrono::seconds(answerLifetime).count()) {
+        show(known->page, query, page);
+        return;
+    }
+    if (!spendRequest()) {
+        const auto wait = std::chrono::ceil<std::chrono::minutes>(m_budget.untilAvailable(QDateTime::currentDateTime()));
+        setError(tr("The hourly KLIPY allowance is used up. Next request in about %n minute(s).", nullptr, int(wait.count())));
+        return;
+    }
+
     QNetworkReply *reply = m_network.get(QNetworkRequest(Klipy::requestUrl(m_key, query, page)));
     m_reply = reply;
     Q_EMIT loadingChanged();
@@ -177,14 +209,21 @@ void GifModel::request(int page)
             return;
         }
         m_reply = nullptr;
-        m_shownQuery = query;
-        m_answered = true;
-        finish(reply, page);
+        finish(reply, query, page);
         Q_EMIT loadingChanged();
     });
 }
 
-void GifModel::finish(QNetworkReply *reply, int page)
+bool GifModel::spendRequest()
+{
+    const bool spent = m_budget.spend(QDateTime::currentDateTime());
+    if (spent) {
+        Q_EMIT budgetChanged();
+    }
+    return spent;
+}
+
+void GifModel::finish(QNetworkReply *reply, const QString &query, int page)
 {
     const QByteArray body = reply->readAll();
     // KLIPY answers errors with a JSON body too, so prefer its message over the HTTP-level one.
@@ -193,16 +232,24 @@ void GifModel::finish(QNetworkReply *reply, int page)
         setError(body.isEmpty() ? describeFailure(reply) : parsed.error);
         return;
     }
+    m_answers.insert(answerKey(query, page), new Answer{parsed, QDateTime::currentDateTime()});
+    show(parsed, query, page);
+}
+
+void GifModel::show(const Klipy::Page &answer, const QString &query, int page)
+{
     setError(QString());
-    m_hasNext = parsed.hasNext;
+    m_shownQuery = query;
+    m_answered = true;
+    m_hasNext = answer.hasNext;
     m_page = page;
     if (page == 1) {
         beginResetModel();
-        m_results = parsed.results;
+        m_results = answer.results;
         endResetModel();
-    } else if (!parsed.results.isEmpty()) {
-        beginInsertRows({}, m_results.size(), m_results.size() + parsed.results.size() - 1);
-        m_results.append(parsed.results);
+    } else if (!answer.results.isEmpty()) {
+        beginInsertRows({}, m_results.size(), m_results.size() + answer.results.size() - 1);
+        m_results.append(answer.results);
         endInsertRows();
     }
 }
