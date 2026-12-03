@@ -4,6 +4,7 @@
 #include "emojimodel.h"
 #include "favoritesmodel.h"
 #include "gifmodel.h"
+#include "logging.h"
 #include "mediaindex.h"
 #include "mediamodel.h"
 #include "portalpaste.h"
@@ -106,6 +107,7 @@ QString Picker::configFile() const
 
 void Picker::openSettings()
 {
+    qCInfo(lcOverlay) << "settings window requested";
     setOpen(false);
     Q_EMIT settingsRequested();
 }
@@ -169,6 +171,7 @@ void Picker::setQuery(const QString &query)
 
 void Picker::show(const QString &mode)
 {
+    qCInfo(lcOverlay) << "show requested, mode" << (mode.isEmpty() ? QStringLiteral("(default)") : mode) << "- currently" << (m_open ? "open" : "closed");
     // Every opening starts the same way, so the keystrokes to reach something never vary.
     setMode(modes().contains(mode) ? mode : localMode);
     setQuery(QString());
@@ -178,7 +181,16 @@ void Picker::show(const QString &mode)
 
 void Picker::dismiss()
 {
+    qCInfo(lcOverlay) << "dismissed without a pick";
     setOpen(false);
+}
+
+void Picker::overlayClosedExternally()
+{
+    if (m_open) {
+        qCWarning(lcOverlay) << "the overlay window was closed from outside; marking the picker closed";
+        setOpen(false);
+    }
 }
 
 void Picker::choose(int row, bool asFile)
@@ -207,6 +219,7 @@ std::optional<Favorite> Picker::favoriteAt(int row) const
 
 void Picker::chooseFavorite(const Favorite &favorite, bool asFile)
 {
+    qCInfo(lcOverlay).noquote() << "picked a" << favorite.type << "item in mode" << m_mode << (asFile ? "(as file)" : "");
     if (favorite.type == mediaType) {
         if (!QFileInfo::exists(favorite.id)) {
             setNotice(tr("%1 is no longer there").arg(favorite.id));
@@ -266,6 +279,7 @@ void Picker::setOpen(bool open)
         return;
     }
     m_open = open;
+    qCInfo(lcOverlay) << (open ? "opening" : "closing");
     m_gifs->setActive(m_open && m_mode == gifMode);
     Q_EMIT openChanged();
 }

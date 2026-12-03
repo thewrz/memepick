@@ -127,6 +127,18 @@ permission is declined the pick is still on the clipboard; paste it yourself.
 The keystroke is positional (the physical Ctrl and the QWERTY "V" key), so it assumes Ctrl+V pastes
 on your layout.
 
+## Troubleshooting
+
+memepick logs when the overlay opens, closes, gains or loses keyboard focus, and each step of a
+paste. To watch it live, or to look back at what happened around a problem:
+
+```bash
+journalctl --user -t memepick -f
+journalctl --user -t memepick --since "10 minutes ago" | grep -E 'memepick\.(overlay|paste)'
+```
+
+For key-by-key detail, start the service with `QT_LOGGING_RULES="memepick.*.debug=true"`.
+
 ## Emoji data
 
 Emoji are read from `/usr/share/plasma/emoji/<locale>.dict`, part of plasma-desktop. That format is

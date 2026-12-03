@@ -104,6 +104,8 @@ void handleInvocation(Picker &picker, const QStringList &arguments, const QStrin
 
 int main(int argc, char *argv[])
 {
+    // The category in front of every line lets one journal query follow a single subsystem.
+    qSetMessagePattern(QStringLiteral("%{if-category}%{category}: %{endif}%{message}"));
     QApplication app(argc, argv);
     QCoreApplication::setOrganizationDomain(QStringLiteral("thewrz.github.io"));
     QCoreApplication::setApplicationName(QStringLiteral("memepick"));

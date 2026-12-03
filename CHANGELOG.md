@@ -4,6 +4,20 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- Escape closes the overlay wherever focus is inside it, and focus that strays from the search
+  field is returned to it, so the overlay can no longer hold the keyboard with no way out.
+- The paste keystroke is sent one event at a time, each confirmed before the next, and a key that
+  went down is always released even if a later event is refused.
+- If the compositor closes the overlay, the picker notices and the shortcut keeps working.
+
+### Added
+
+- The overlay's lifecycle and every step of a paste are logged to the journal.
+
 ## [1.0.0] - 2026-12-03
 
 First public release.

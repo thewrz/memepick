@@ -1,5 +1,7 @@
 #include "portalpaste.h"
 
+#include "logging.h"
+
 #include <QDBusConnection>
 #include <QDBusMessage>
 #include <QDBusPendingCallWatcher>
@@ -41,7 +43,7 @@ void PortalPaste::prepare()
     if (m_step != Step::Idle) {
         return;
     }
-    m_step = Step::Creating;
+    setStep(Step::Creating);
     request(QStringLiteral("CreateSession"), {}, {{QStringLiteral("session_handle_token"), QStringLiteral("memepick")}});
 }
 
@@ -51,6 +53,7 @@ void PortalPaste::paste()
         sendKeys();
         return;
     }
+    qCInfo(lcPaste) << "paste requested before the portal session is ready; it will follow once it is";
     m_pasteWanted = true;
     prepare();
 }
@@ -97,16 +100,16 @@ void PortalPaste::onResponse(uint code, const QVariantMap &results)
         if (!m_restoreToken.isEmpty()) {
             options.insert(QStringLiteral("restore_token"), m_restoreToken);
         }
-        m_step = Step::Selecting;
+        setStep(Step::Selecting);
         request(QStringLiteral("SelectDevices"), {QVariant::fromValue(m_session)}, options);
         break;
     }
     case Step::Selecting:
-        m_step = Step::Starting;
+        setStep(Step::Starting);
         request(QStringLiteral("Start"), {session, QString()}, {});
         break;
     case Step::Starting:
-        m_step = Step::Ready;
+        setStep(Step::Ready);
         m_restoreToken = results.value(QStringLiteral("restore_token")).toString();
         Q_EMIT restoreTokenChanged(m_restoreToken);
         if (m_pasteWanted) {
@@ -121,13 +124,15 @@ void PortalPaste::onResponse(uint code, const QVariantMap &results)
 
 void PortalPaste::onSessionClosed()
 {
-    m_step = Step::Idle;
+    qCWarning(lcPaste) << "the portal closed the session; the next paste will open a new one";
+    setStep(Step::Idle);
     m_session = {};
 }
 
 void PortalPaste::fail(const QString &reason)
 {
-    m_step = Step::Idle;
+    qCWarning(lcPaste).noquote() << "portal request failed:" << reason;
+    setStep(Step::Idle);
     m_pasteWanted = false;
     m_session = {};
     Q_EMIT failed(reason);
@@ -136,16 +141,49 @@ void PortalPaste::fail(const QString &reason)
 void PortalPaste::sendKeys()
 {
     m_pasteWanted = false;
+    if (!m_strokes.isEmpty()) {
+        qCWarning(lcPaste) << "paste requested while the previous one is still being sent; ignored";
+        return;
+    }
     // Evdev key codes are positional: this is the physical Ctrl and the key in the QWERTY "V" spot.
-    const std::pair<int, uint> strokes[] = {
+    m_strokes = {
         {KEY_LEFTCTRL, keyPressed},
         {KEY_V, keyPressed},
         {KEY_V, keyReleased},
         {KEY_LEFTCTRL, keyReleased},
     };
-    for (const auto &[key, state] : strokes) {
-        QDBusMessage call = QDBusMessage::createMethodCall(portalService, portalPath, remoteDesktop, QStringLiteral("NotifyKeyboardKeycode"));
-        call.setArguments({QVariant::fromValue(m_session), QVariantMap{}, key, state});
-        QDBusConnection::sessionBus().asyncCall(call);
+    qCInfo(lcPaste) << "sending Ctrl+V";
+    sendNextStroke();
+}
+
+void PortalPaste::sendNextStroke()
+{
+    if (m_strokes.isEmpty()) {
+        qCInfo(lcPaste) << "Ctrl+V sent";
+        return;
     }
+    const auto [key, state] = m_strokes.takeFirst();
+    QDBusMessage call = QDBusMessage::createMethodCall(portalService, portalPath, remoteDesktop, QStringLiteral("NotifyKeyboardKeycode"));
+    call.setArguments({QVariant::fromValue(m_session), QVariantMap{}, key, state});
+    // One event at a time, each acknowledged before the next: events the portal handles out of
+    // order, or a release that silently fails, would leave Ctrl held down for the whole desktop.
+    auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(call), this);
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, key, state](QDBusPendingCallWatcher *finished) {
+        finished->deleteLater();
+        if (finished->isError()) {
+            qCWarning(lcPaste) << "key" << key << (state == keyPressed ? "press" : "release") << "was refused:" << finished->error().name()
+                               << finished->error().message();
+        } else {
+            qCDebug(lcPaste) << "key" << key << (state == keyPressed ? "pressed" : "released");
+        }
+        // Carry on even after a refusal, so a key that did go down still gets its release.
+        sendNextStroke();
+    });
+}
+
+void PortalPaste::setStep(Step step)
+{
+    static const char *const names[] = {"idle", "creating session", "selecting devices", "starting", "ready"};
+    qCInfo(lcPaste) << "portal session:" << names[int(m_step)] << "->" << names[int(step)];
+    m_step = step;
 }

@@ -54,6 +54,11 @@ public:
     /** Moves @p step modes forward (or back, when negative), wrapping around. */
     Q_INVOKABLE void cycleMode(int step);
     Q_INVOKABLE void dismiss();
+    /**
+     * Called by the overlay when its window went away without the picker asking (the compositor
+     * closed the surface), so the two do not disagree about whether the picker is open.
+     */
+    Q_INVOKABLE void overlayClosedExternally();
     /** Copies the active mode's item at @p row, closes the overlay and pastes into the window behind it. */
     Q_INVOKABLE void choose(int row, bool asFile);
     Q_INVOKABLE void setGifKey(const QString &key);
