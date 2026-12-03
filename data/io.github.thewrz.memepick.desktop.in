@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Memepick
+GenericName=Meme Picker
+Comment=Fuzzy-search a folder of images and paste the pick into the focused app
+Exec=@KDE_INSTALL_FULL_BINDIR@/memepick
+Icon=insert-image
+Categories=Qt;KDE;Utility;
+DBusActivatable=true
+StartupNotify=false
+X-KDE-Shortcuts=Meta+Shift+G
