@@ -31,7 +31,7 @@ in.
 | `Tab` / `Shift+Tab` | Next / previous mode (Memes, GIFs, Emoji, Favorites); the query carries over |
 | arrows | Move through the grid |
 | `Enter` | Paste the selection (the top hit unless you moved) |
-| `Shift+Enter` | Paste a local file as a file instead of image data |
+| `Shift+Enter` | Paste the other form: a local file as a file instead of image data, an online GIF as its link |
 | `Ctrl+D` | Star or unstar the selection (or click the star on a tile) |
 | `Esc` | Close |
 
@@ -110,9 +110,16 @@ A test key allows 100 requests an hour, so the picker is frugal with them:
 - the footer shows how many requests are left this hour, counted locally since the service
   started; at zero it stops asking instead of collecting refusals
 
-A GIF is pasted as its direct link, not as a file. KLIPY's integration requirements forbid storing
-or re-hosting their media, and a link is also instant and has no upload size limit. Chat apps that
-unfurl image links show it inline; elsewhere it stays a link.
+A picked GIF is downloaded and pasted as a file, the way a local GIF is, so it arrives animated in
+apps that would show a pasted link as nothing more than a link. The download is limited to 20 MB
+and 15 seconds; if it fails, the picker stays open and says why. `Shift+Enter` pastes the GIF's
+direct link instead, which is instant, has no upload size limit, and is shown inline by chat apps
+that unfurl image links.
+
+Only the GIF being pasted is kept on disk, in `~/.cache/memepick/gif-paste`: the next pick replaces
+it and a restart clears it. KLIPY's [integration requirements](https://docs.klipy.com/integration-requirements)
+ask integrations to load media from their URLs and not to keep copies without their approval, so
+nothing beyond that one file is stored, and each paste is still reported to their share endpoint.
 
 ## How pasting works
 
@@ -121,7 +128,7 @@ focus through the XDG RemoteDesktop portal. Plasma asks for permission once and 
 permission is declined the pick is still on the clipboard; paste it yourself.
 
 - Still images go on the clipboard as image data, which nearly every app accepts.
-- GIFs and videos go as a file reference, so they stay animated.
+- GIFs (local or picked online) and videos go as a file reference, so they stay animated.
 - Emoji and GIF links go as text.
 
 The keystroke is positional (the physical Ctrl and the QWERTY "V" key), so it assumes Ctrl+V pastes

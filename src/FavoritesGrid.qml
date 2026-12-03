@@ -30,7 +30,7 @@ GridView {
                 current: GridView.isCurrentItem && grid.live
                 starred: true
                 onHovered: grid.currentIndex = index
-                onChosen: asFile => picker.choose(index, asFile)
+                onChosen: alternate => picker.choose(index, alternate)
                 onStarToggled: picker.toggleFavorite(index)
             }
         }
@@ -47,7 +47,7 @@ GridView {
                 starred: true
                 playSource: play
                 onHovered: grid.currentIndex = index
-                onChosen: picker.choose(index, false)
+                onChosen: alternate => picker.choose(index, alternate)
                 onStarToggled: picker.toggleFavorite(index)
             }
         }

@@ -3,6 +3,7 @@
 #include "clipboardpayload.h"
 #include "emojimodel.h"
 #include "favoritesmodel.h"
+#include "giffetcher.h"
 #include "gifmodel.h"
 #include "logging.h"
 #include "mediaindex.h"
@@ -16,8 +17,11 @@
 #include <QGuiApplication>
 #include <QMimeData>
 #include <QProcess>
+#include <QStandardPaths>
 #include <QTimer>
 #include <QUrl>
+
+#include <utility>
 
 using namespace std::chrono_literals;
 
@@ -32,6 +36,12 @@ const QString favoritesMode = QStringLiteral("favorites");
 const QString mediaType = QStringLiteral("media");
 const QString emojiType = QStringLiteral("emoji");
 const QString gifType = QStringLiteral("gif");
+
+/** Where the one GIF being pasted is kept; a cache folder, so other apps can read it. */
+QString gifPasteDirectory()
+{
+    return QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + QStringLiteral("/gif-paste");
+}
 }
 
 Picker::Picker(MediaModel *media, GifModel *gifs, EmojiModel *emoji, FavoritesModel *favorites, QObject *parent)
@@ -42,6 +52,7 @@ Picker::Picker(MediaModel *media, GifModel *gifs, EmojiModel *emoji, FavoritesMo
     , m_favorites(favorites)
     , m_mode(localMode)
     , m_paste(new PortalPaste(Settings::restoreToken(), this))
+    , m_fetcher(new GifFetcher(gifPasteDirectory(), {}, this))
 {
     m_model->setDirectories(Settings::directories());
     connect(m_paste, &PortalPaste::restoreTokenChanged, this, &Settings::setRestoreToken);
@@ -54,6 +65,11 @@ Picker::Picker(MediaModel *media, GifModel *gifs, EmojiModel *emoji, FavoritesMo
     });
     connect(m_favorites, &FavoritesModel::saveFailed, this, [this](const QString &reason) {
         setNotice(tr("Favorites could not be saved: %1").arg(reason));
+    });
+    connect(m_fetcher, &GifFetcher::fetched, this, &Picker::pasteFetchedGif);
+    connect(m_fetcher, &GifFetcher::failed, this, [this](const QString &reason) {
+        m_pendingGif.reset();
+        setNotice(tr("The GIF could not be downloaded: %1. Shift+Enter pastes its link instead.").arg(reason));
     });
     m_paste->prepare();
 }
@@ -193,10 +209,10 @@ void Picker::overlayClosedExternally()
     }
 }
 
-void Picker::choose(int row, bool asFile)
+void Picker::choose(int row, bool alternate)
 {
     if (const auto favorite = favoriteAt(row)) {
-        chooseFavorite(*favorite, asFile);
+        chooseFavorite(*favorite, alternate);
     }
 }
 
@@ -217,27 +233,70 @@ std::optional<Favorite> Picker::favoriteAt(int row) const
     return item ? std::optional<Favorite>({mediaType, item->path, MediaIndex::caption(*item), MediaIndex::kindName(item->kind)}) : std::nullopt;
 }
 
-void Picker::chooseFavorite(const Favorite &favorite, bool asFile)
+void Picker::chooseFavorite(const Favorite &favorite, bool alternate)
 {
-    qCInfo(lcOverlay).noquote() << "picked a" << favorite.type << "item in mode" << m_mode << (asFile ? "(as file)" : "");
+    qCInfo(lcOverlay).noquote() << "picked a" << favorite.type << "item in mode" << m_mode << (alternate ? "(other form)" : "");
+    if (favorite.type == gifType) {
+        chooseGif(favorite, alternate);
+        return;
+    }
+    abandonGifDownload();
     if (favorite.type == mediaType) {
         if (!QFileInfo::exists(favorite.id)) {
             setNotice(tr("%1 is no longer there").arg(favorite.id));
             return;
         }
         const MediaItem item{favorite.id, {}, MediaIndex::kindFromName(favorite.kind), {}};
-        copyAndPaste(ClipboardPayload::build(item, asFile ? ClipboardPayload::Form::File : ClipboardPayload::Form::Auto).release());
+        copyAndPaste(ClipboardPayload::build(item, alternate ? ClipboardPayload::Form::File : ClipboardPayload::Form::Auto).release());
         return;
     }
     auto *text = new QMimeData;
-    if (favorite.type == gifType) {
-        // KLIPY's terms rule out re-hosting their media, so a GIF is pasted as its link, untouched.
-        text->setText(favorite.link);
-        m_gifs->registerShare(favorite.id, m_query);
-    } else {
-        text->setText(favorite.id);
-    }
+    text->setText(favorite.id);
     copyAndPaste(text);
+}
+
+void Picker::chooseGif(const Favorite &gif, bool asLink)
+{
+    abandonGifDownload();
+    if (asLink) {
+        auto *text = new QMimeData;
+        text->setText(gif.link);
+        m_gifs->registerShare(gif.id, m_query);
+        copyAndPaste(text);
+        return;
+    }
+    const QUrl link(gif.link);
+    if (!GifPaste::isFetchable(link)) {
+        setNotice(tr("This GIF cannot be downloaded. Shift+Enter pastes its link instead."));
+        return;
+    }
+    // Many apps show a pasted link as just a link, so the GIF itself is fetched and pasted the
+    // way a local one is. The overlay stays open meanwhile: only the focused window may copy.
+    m_pendingGif = PendingGif{gif.id, m_query};
+    setNotice(tr("Downloading the GIF…"));
+    m_fetcher->fetch(link, gif.id);
+}
+
+void Picker::pasteFetchedGif(const QString &path)
+{
+    if (!m_pendingGif) {
+        return;
+    }
+    const PendingGif gif = *std::exchange(m_pendingGif, std::nullopt);
+    m_gifs->registerShare(gif.slug, gif.query);
+    const MediaItem item{path, {}, MediaKind::Animated, {}};
+    copyAndPaste(ClipboardPayload::build(item, ClipboardPayload::Form::Auto).release());
+}
+
+void Picker::abandonGifDownload()
+{
+    if (!m_pendingGif) {
+        return;
+    }
+    qCInfo(lcOverlay) << "gave up on the GIF being downloaded";
+    m_pendingGif.reset();
+    m_fetcher->cancel();
+    setNotice(QString());
 }
 
 void Picker::setGifKey(const QString &key)
@@ -280,6 +339,9 @@ void Picker::setOpen(bool open)
     }
     m_open = open;
     qCInfo(lcOverlay) << (open ? "opening" : "closing");
+    if (!open) {
+        abandonGifDownload();
+    }
     m_gifs->setActive(m_open && m_mode == gifMode);
     Q_EMIT openChanged();
 }

@@ -21,7 +21,8 @@ Item {
     readonly property real corner: Kirigami.Units.cornerRadius * 1.5
 
     signal hovered
-    signal chosen(bool asFile)
+    /** @p alternate asks for the item's other form; see Picker::choose(). */
+    signal chosen(bool alternate)
     signal starToggled
 
     Item {

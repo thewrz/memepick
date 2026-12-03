@@ -7,6 +7,7 @@
 
 class EmojiModel;
 class FavoritesModel;
+class GifFetcher;
 class GifModel;
 class MediaModel;
 class PortalPaste;
@@ -59,8 +60,12 @@ public:
      * closed the surface), so the two do not disagree about whether the picker is open.
      */
     Q_INVOKABLE void overlayClosedExternally();
-    /** Copies the active mode's item at @p row, closes the overlay and pastes into the window behind it. */
-    Q_INVOKABLE void choose(int row, bool asFile);
+    /**
+     * Copies the active mode's item at @p row, closes the overlay and pastes into the window
+     * behind it. @p alternate asks for the item's other form: a local file as a file reference
+     * instead of image data, an online GIF as its link instead of the downloaded image.
+     */
+    Q_INVOKABLE void choose(int row, bool alternate);
     Q_INVOKABLE void setGifKey(const QString &key);
     /** Closes the overlay and asks for the settings window. */
     Q_INVOKABLE void openSettings();
@@ -87,7 +92,10 @@ private:
     void setNotice(const QString &notice);
 
     void copyAndPaste(QMimeData *contents);
-    void chooseFavorite(const Favorite &favorite, bool asFile);
+    void chooseFavorite(const Favorite &favorite, bool alternate);
+    void chooseGif(const Favorite &gif, bool asLink);
+    void pasteFetchedGif(const QString &path);
+    void abandonGifDownload();
     std::optional<Favorite> favoriteAt(int row) const;
 
     MediaModel *m_model;
@@ -98,6 +106,13 @@ private:
     QString m_mode;
     QString m_query;
     PortalPaste *m_paste;
+    GifFetcher *m_fetcher;
+    /** The GIF being downloaded for a paste, and the query it was found with. */
+    struct PendingGif {
+        QString slug;
+        QString query;
+    };
+    std::optional<PendingGif> m_pendingGif;
     bool m_open = false;
     QString m_notice;
 };

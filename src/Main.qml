@@ -16,8 +16,8 @@ Window {
         })
     readonly property color hairline: Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.14)
 
-    function chooseCurrent(asFile: bool) {
-        picker.choose(grid.currentIndex, asFile);
+    function chooseCurrent(alternate: bool) {
+        picker.choose(grid.currentIndex, alternate);
     }
 
     // Set from picker.open below rather than bound: the compositor may close the surface on its
@@ -261,7 +261,7 @@ Window {
                     color: Kirigami.Theme.disabledTextColor
                     text: {
                         if (picker.mode === "gif") {
-                            return qsTr("%1/%2 searches left   ⇥ mode   ↵ paste link   ^D star   esc close").arg(gifModel.requestsLeft).arg(gifModel.requestLimit);
+                            return qsTr("%1/%2 searches left   ⇥ mode   ↵ paste   ⇧↵ as link   ^D star   esc close").arg(gifModel.requestsLeft).arg(gifModel.requestLimit);
                         }
                         if (picker.mode === "emoji") {
                             return qsTr("⇥ mode   ↵ paste   ^D star   esc close");

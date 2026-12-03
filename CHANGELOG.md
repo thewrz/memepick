@@ -6,6 +6,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [1.0.2] - 2026-12-03
 
+### Changed
+
+- A GIF picked in GIF mode (or a starred one) is downloaded and pasted as a file, like a local
+  GIF, so it shows up animated in apps that display a pasted link as just a link. `Shift+Enter`
+  pastes the link as before. A download that fails, takes longer than 15 seconds or is larger
+  than 20 MB says so in the picker, which stays open.
+
+## [Unreleased]
+
 ### Fixed
 
 - Files renamed, added, removed or replaced in the media folders are picked up as it happens,
