@@ -11,7 +11,7 @@ list(APPEND CMAKE_MODULE_PATH ${ECM_MODULE_PATH})
 include(KDEInstallDirs)
 
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Widgets Qml Quick QuickControls2 DBus Concurrent Test)
-find_package(KF6 6.0 REQUIRED COMPONENTS CoreAddons Config DBusAddons KIO Kirigami)
+find_package(KF6 6.0 REQUIRED COMPONENTS CoreAddons Config DBusAddons FileMetaData KIO Kirigami)
 # Only used from QML, but a missing module should fail at configure time, not at first launch.
 find_package(LayerShellQt REQUIRED)
 qt_standard_project_setup(REQUIRES 6.8)
@@ -25,14 +25,14 @@ add_library(memepickcore STATIC
     src/emojidict.cpp
 )
 target_include_directories(memepickcore PUBLIC src)
-target_link_libraries(memepickcore PUBLIC Qt6::Gui KF6::CoreAddons)
+target_link_libraries(memepickcore PUBLIC Qt6::Gui KF6::CoreAddons PRIVATE KF6::FileMetaData)
 
 add_subdirectory(src)
 
 include(CTest)
 if(BUILD_TESTING)
     add_executable(test_core tests/test_core.cpp)
-    target_link_libraries(test_core PRIVATE memepickcore Qt6::Test)
+    target_link_libraries(test_core PRIVATE memepickcore Qt6::Test KF6::FileMetaData)
     add_test(NAME core COMMAND test_core)
     set_tests_properties(core PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 endif()

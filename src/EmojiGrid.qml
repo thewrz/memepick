@@ -5,11 +5,12 @@ import org.kde.kirigami as Kirigami
 GridView {
     id: grid
 
-    readonly property int columns: 12
+    readonly property int columns: 10
 
     clip: true
     cellWidth: Math.floor(width / columns)
-    cellHeight: cellWidth
+    cellHeight: Math.round(cellWidth * 0.78) + captionMetrics.height + Kirigami.Units.smallSpacing
+    reuseItems: true
     boundsBehavior: Flickable.StopAtBounds
     highlightMoveDuration: 0
     model: emojiModel
@@ -24,7 +25,12 @@ GridView {
         height: grid.cellHeight
 
         Rectangle {
-            anchors.fill: parent
+            id: highlight
+
+            anchors.top: parent.top
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: label.top
             anchors.margins: Kirigami.Units.smallSpacing / 2
             radius: Kirigami.Units.cornerRadius
             color: Kirigami.Theme.highlightColor
@@ -33,11 +39,24 @@ GridView {
         }
 
         Text {
-            anchors.centerIn: parent
+            anchors.centerIn: highlight
             text: cell.glyph
             font.family: "Noto Color Emoji"
-            font.pixelSize: Math.round(grid.cellWidth * 0.52)
+            font.pixelSize: Math.round(grid.cellWidth * 0.45)
             renderType: Text.QtRendering
+        }
+
+        Caption {
+            id: label
+
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            anchors.leftMargin: Kirigami.Units.smallSpacing
+            anchors.rightMargin: Kirigami.Units.smallSpacing
+            anchors.bottomMargin: Kirigami.Units.smallSpacing
+            text: cell.name
+            active: cell.GridView.isCurrentItem
         }
 
         MouseArea {
@@ -47,6 +66,12 @@ GridView {
             onPositionChanged: grid.currentIndex = cell.index
             onClicked: picker.choose(cell.index, false)
         }
+    }
+
+    FontMetrics {
+        id: captionMetrics
+
+        font: Kirigami.Theme.smallFont
     }
 
     Connections {

@@ -11,6 +11,9 @@
 
 namespace
 {
+/** Roughly what the thumbnail cache holds: the first dozens of screens of an unfiltered grid. */
+constexpr qsizetype warmCount = 400;
+
 QString kindName(MediaKind kind)
 {
     switch (kind) {
@@ -27,7 +30,7 @@ QString kindName(MediaKind kind)
 bool sameFiles(const QList<MediaItem> &a, const QList<MediaItem> &b)
 {
     return std::ranges::equal(a, b, [](const MediaItem &x, const MediaItem &y) {
-        return x.path == y.path && x.modified == y.modified;
+        return x.path == y.path && x.modified == y.modified && x.comment == y.comment && x.tags == y.tags;
     });
 }
 }
@@ -54,6 +57,8 @@ QVariant MediaModel::data(const QModelIndex &index, int role) const
         return item->path;
     case NameRole:
         return item->name;
+    case CaptionRole:
+        return MediaIndex::caption(*item);
     case KindRole:
         return kindName(item->kind);
     case ThumbnailRole:
@@ -65,7 +70,7 @@ QVariant MediaModel::data(const QModelIndex &index, int role) const
 
 QHash<int, QByteArray> MediaModel::roleNames() const
 {
-    return {{PathRole, "path"}, {NameRole, "name"}, {KindRole, "kind"}, {ThumbnailRole, "thumbnail"}};
+    return {{PathRole, "path"}, {NameRole, "name"}, {CaptionRole, "caption"}, {KindRole, "kind"}, {ThumbnailRole, "thumbnail"}};
 }
 
 QString MediaModel::directory() const
@@ -105,7 +110,7 @@ std::optional<MediaItem> MediaModel::itemAt(int row) const
 void MediaModel::refresh()
 {
     const QString directory = m_directory;
-    QtConcurrent::run(MediaIndex::scanDirectory, directory).then(this, [this, directory](const QList<MediaItem> &items) {
+    QtConcurrent::run(MediaIndex::scanDirectory, directory, m_all).then(this, [this, directory](const QList<MediaItem> &items) {
         adopt(directory, items);
     });
 }
@@ -120,9 +125,10 @@ void MediaModel::adopt(const QString &scannedDirectory, const QList<MediaItem> &
     Q_EMIT totalChanged();
     applyQuery();
 
-    // Warm every thumbnail now, so the grid never waits on a thumbnailer while the user is looking.
+    // Warm the newest thumbnails now, so the grid never waits on a thumbnailer while the user is
+    // looking. Bounded: a huge folder would only push its own first screens out of the cache.
     QStringList keys;
-    for (const MediaItem &item : items) {
+    for (const MediaItem &item : items.first(qMin(items.size(), warmCount))) {
         keys.append(ThumbnailCache::keyFor(item));
     }
     m_thumbnails->warm(keys);
@@ -131,8 +137,6 @@ void MediaModel::adopt(const QString &scannedDirectory, const QList<MediaItem> &
 void MediaModel::applyQuery()
 {
     beginResetModel();
-    m_visible = FuzzyRank::rank(m_all, m_query, [](const MediaItem &item) {
-        return item.name;
-    });
+    m_visible = FuzzyRank::rank(m_all, m_query, MediaIndex::searchText);
     endResetModel();
 }

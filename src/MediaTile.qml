@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Effects
-import QtMultimedia
 import org.kde.kirigami as Kirigami
 
 Item {
@@ -9,6 +8,7 @@ Item {
     required property int index
     required property string path
     required property string name
+    required property string caption
     required property string kind
     required property string thumbnail
     property bool current: false
@@ -22,7 +22,10 @@ Item {
     Item {
         id: content
 
-        anchors.fill: parent
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: label.top
         anchors.margins: Kirigami.Units.smallSpacing
         scale: tile.current ? 1 : 0.965
         layer.enabled: true
@@ -81,49 +84,8 @@ Item {
         Loader {
             anchors.fill: parent
             active: tile.current && tile.kind === "video"
-            sourceComponent: VideoOutput {
-                id: videoOutput
-
-                fillMode: VideoOutput.PreserveAspectCrop
-
-                MediaPlayer {
-                    source: tile.fileUrl
-                    videoOutput: videoOutput
-                    loops: MediaPlayer.Infinite
-                    Component.onCompleted: play()
-                }
-            }
-        }
-
-        Rectangle {
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.bottom: parent.bottom
-            height: caption.implicitHeight + Kirigami.Units.largeSpacing * 2
-            visible: tile.current
-            gradient: Gradient {
-                GradientStop {
-                    position: 0
-                    color: "transparent"
-                }
-                GradientStop {
-                    position: 1
-                    color: Qt.rgba(0, 0, 0, 0.75)
-                }
-            }
-
-            Text {
-                id: caption
-
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.bottom: parent.bottom
-                anchors.margins: Kirigami.Units.smallSpacing * 1.5
-                color: "white"
-                elide: Text.ElideMiddle
-                font: Kirigami.Theme.smallFont
-                text: tile.name
-            }
+            source: active ? Qt.resolvedUrl("VideoPreview.qml") : ""
+            onLoaded: item.source = tile.fileUrl
         }
 
         Rectangle {
@@ -168,6 +130,19 @@ Item {
         border.width: 2
         border.color: Kirigami.Theme.highlightColor
         visible: tile.current
+    }
+
+    Caption {
+        id: label
+
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        anchors.leftMargin: Kirigami.Units.smallSpacing * 2
+        anchors.rightMargin: Kirigami.Units.smallSpacing * 2
+        anchors.bottomMargin: Kirigami.Units.smallSpacing
+        text: tile.caption
+        active: tile.current
     }
 
     MouseArea {
