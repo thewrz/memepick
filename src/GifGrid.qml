@@ -18,6 +18,13 @@ GridView {
     boundsBehavior: Flickable.StopAtBounds
     highlightMoveDuration: 0
     model: gifModel
+    // contentY > 0 tells real scrolling apart from a grid that is "at the end" only because it
+    // has not been laid out yet.
+    onAtYEndChanged: {
+        if (atYEnd && contentY > 0) {
+            gifModel.loadMore();
+        }
+    }
     delegate: MediaTile {
         required property url play
         required property string slug

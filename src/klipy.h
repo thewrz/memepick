@@ -5,6 +5,8 @@
 #include <QStringList>
 #include <QUrl>
 
+#include <chrono>
+
 /** One GIF from a search, reduced to what the picker shows and pastes. */
 struct GifResult {
     /** KLIPY's slug: unique, and what their share endpoint is keyed on. */
@@ -28,6 +30,19 @@ struct Page {
     /** Set when the service refused the request, e.g. an invalid key. */
     QString error;
 };
+
+/**
+ * The query actually sent for what the user typed: trimmed and lower-cased so equivalent input
+ * shares one cached answer, and empty (meaning trending) below two characters, where a search
+ * would spend a request on noise.
+ */
+QString effectiveQuery(const QString &typed);
+
+/**
+ * How long typing must pause before @p query (an effectiveQuery()) is searched. Two- and
+ * three-letter queries wait longer: they are usually the start of a word still being typed.
+ */
+std::chrono::milliseconds typingPause(const QString &query);
 
 /** Search for @p query, or what is trending when it is empty. Pages start at 1. */
 QUrl requestUrl(const QString &key, const QString &query, int page);

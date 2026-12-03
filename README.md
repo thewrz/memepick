@@ -53,8 +53,16 @@ GIF mode uses the [KLIPY](https://klipy.com) API. Create a key in their Partner 
 memepick --set-gif-key YOUR_KEY
 ```
 
-The key is stored in `~/.local/state/memepickstaterc`, not in the settings file. A test key allows
-100 requests an hour; the picker only searches while GIF mode is showing and after typing pauses.
+The key is stored in `~/.local/state/memepickstaterc`, not in the settings file.
+
+A test key allows 100 requests an hour, so the picker is frugal with them:
+
+- it only searches while GIF mode is showing, and only after typing pauses (half a second; 1.2 s
+  for two- and three-letter queries; a single letter just shows trending)
+- answers are remembered in memory for an hour, so repeating or backing up to a search is free
+- each request asks for 50 results, and the next page loads only when you scroll to the end
+- the footer shows how many requests are left this hour, counted locally since the service
+  started; at zero it stops asking instead of collecting refusals
 
 A GIF is pasted as its direct link, not as a file. KLIPY's integration requirements forbid storing
 or re-hosting their media, and a link is also instant and has no upload size limit. Chat apps that

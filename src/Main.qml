@@ -201,7 +201,7 @@ Window {
                     color: Kirigami.Theme.disabledTextColor
                     text: {
                         if (picker.mode === "gif") {
-                            return qsTr("⇥ mode   ↵ paste link   ^D star   esc close");
+                            return qsTr("%1/%2 searches left   ⇥ mode   ↵ paste link   ^D star   esc close").arg(gifModel.requestsLeft).arg(gifModel.requestLimit);
                         }
                         if (picker.mode === "emoji") {
                             return qsTr("⇥ mode   ↵ paste   ^D star   esc close");

@@ -8,7 +8,9 @@
 namespace
 {
 const QString apiRoot = QStringLiteral("https://api.klipy.com/api/v1/");
-constexpr int perPage = 24;
+/** The API maximum: a request costs the same whatever it returns, so ask for the most. */
+constexpr int perPage = 50;
+constexpr qsizetype shortestSearch = 2;
 
 /** The first rendition that exists, trying @p sizes in order: results do not always carry every size. */
 QUrl rendition(const QJsonObject &file, const QStringList &sizes, const QString &format)
@@ -40,6 +42,19 @@ GifResult toResult(const QJsonObject &item)
         rendition(file, largeFirst, QStringLiteral("gif")),
     };
 }
+}
+
+QString Klipy::effectiveQuery(const QString &typed)
+{
+    const QString query = typed.trimmed().toLower();
+    return query.size() < shortestSearch ? QString() : query;
+}
+
+std::chrono::milliseconds Klipy::typingPause(const QString &query)
+{
+    using namespace std::chrono_literals;
+    constexpr qsizetype longestShortQuery = 3;
+    return !query.isEmpty() && query.size() <= longestShortQuery ? 1200ms : 500ms;
 }
 
 QUrl Klipy::requestUrl(const QString &key, const QString &query, int page)

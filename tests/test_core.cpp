@@ -4,6 +4,7 @@
 #include "fuzzyrank.h"
 #include "klipy.h"
 #include "mediaindex.h"
+#include "requestbudget.h"
 
 #include <KFileMetaData/UserMetaData>
 
@@ -223,11 +224,11 @@ private Q_SLOTS:
     {
         const QUrl search = Klipy::requestUrl(QStringLiteral("KEY"), QStringLiteral(" happy cat "), 2);
         QCOMPARE(search.path(), QStringLiteral("/api/v1/KEY/gifs/search"));
-        QCOMPARE(search.query(QUrl::FullyEncoded), QStringLiteral("q=happy%20cat&page=2&per_page=24"));
+        QCOMPARE(search.query(QUrl::FullyEncoded), QStringLiteral("q=happy%20cat&page=2&per_page=50"));
 
         const QUrl trending = Klipy::requestUrl(QStringLiteral("KEY"), QStringLiteral("  "), 1);
         QCOMPARE(trending.path(), QStringLiteral("/api/v1/KEY/gifs/trending"));
-        QCOMPARE(trending.query(), QStringLiteral("page=1&per_page=24"));
+        QCOMPARE(trending.query(), QStringLiteral("page=1&per_page=50"));
 
         QCOMPARE(Klipy::shareUrl(QStringLiteral("KEY"), QStringLiteral("hello-hi-662")).path(), QStringLiteral("/api/v1/KEY/gifs/share/hello-hi-662"));
     }
@@ -271,6 +272,43 @@ private Q_SLOTS:
         const QByteArray refused = QByteArrayLiteral(R"({"result":false,"errors":{"message":["The provided API key is invalid."]}})");
         QCOMPARE(Klipy::parse(refused).error, QStringLiteral("The provided API key is invalid."));
         QVERIFY(!Klipy::parse(QByteArrayLiteral("<html>gateway timeout</html>")).error.isEmpty());
+    }
+
+    void budgetRefillsAsRequestsLeaveTheWindow()
+    {
+        using namespace std::chrono_literals;
+        const QDateTime start = QDateTime::fromSecsSinceEpoch(1'000'000);
+        RequestBudget budget(2, 60s);
+        QCOMPARE(budget.remaining(start), 2);
+        QCOMPARE(budget.untilAvailable(start), 0s);
+
+        QVERIFY(budget.spend(start));
+        QVERIFY(budget.spend(start.addSecs(10)));
+        QCOMPARE(budget.remaining(start.addSecs(20)), 0);
+        QVERIFY(!budget.spend(start.addSecs(20)));
+        // The first request leaves the window 60 s after it was made.
+        QCOMPARE(budget.untilAvailable(start.addSecs(20)), 40s);
+
+        QCOMPARE(budget.remaining(start.addSecs(61)), 1);
+        QVERIFY(budget.spend(start.addSecs(61)));
+        QCOMPARE(budget.untilAvailable(start.addSecs(61)), 9s);
+        QCOMPARE(budget.remaining(start.addSecs(200)), 2);
+    }
+
+    void klipyTreatsAOneLetterQueryAsTrending()
+    {
+        QCOMPARE(Klipy::effectiveQuery(QStringLiteral(" c ")), QString());
+        QCOMPARE(Klipy::effectiveQuery(QStringLiteral(" Cat ")), QStringLiteral("cat"));
+    }
+
+    void shortQueriesWaitLongerBeforeSearching()
+    {
+        using namespace std::chrono_literals;
+        QCOMPARE(Klipy::typingPause(QStringLiteral("ca")), 1200ms);
+        QCOMPARE(Klipy::typingPause(QStringLiteral("cat")), 1200ms);
+        QCOMPARE(Klipy::typingPause(QStringLiteral("cats")), 500ms);
+        // Clearing the box goes back to trending, which is normally already remembered.
+        QCOMPARE(Klipy::typingPause(QString()), 500ms);
     }
 
     void emojiDictRoundTrips()
