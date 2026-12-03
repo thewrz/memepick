@@ -83,18 +83,12 @@ void MediaModel::setDirectory(const QString &directory)
     refresh();
 }
 
-QString MediaModel::query() const
-{
-    return m_query;
-}
-
 void MediaModel::setQuery(const QString &query)
 {
     if (query == m_query) {
         return;
     }
     m_query = query;
-    Q_EMIT queryChanged();
     applyQuery();
 }
 
@@ -131,12 +125,14 @@ void MediaModel::adopt(const QString &scannedDirectory, const QList<MediaItem> &
     for (const MediaItem &item : items) {
         keys.append(ThumbnailCache::keyFor(item));
     }
-    m_thumbnails->load(keys);
+    m_thumbnails->warm(keys);
 }
 
 void MediaModel::applyQuery()
 {
     beginResetModel();
-    m_visible = FuzzyRank::rank(m_all, m_query);
+    m_visible = FuzzyRank::rank(m_all, m_query, [](const MediaItem &item) {
+        return item.name;
+    });
     endResetModel();
 }

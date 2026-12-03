@@ -7,7 +7,11 @@ import org.kde.layershell as LayerShell
 Window {
     id: root
 
-    readonly property int columns: 4
+    readonly property GridView grid: grids.children[grids.currentIndex]
+    readonly property var modeLabels: ({
+            "local": qsTr("Memes"),
+            "emoji": qsTr("Emoji")
+        })
     readonly property color hairline: Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.14)
 
     function chooseCurrent(asFile: bool) {
@@ -32,8 +36,6 @@ Window {
             return;
         }
         search.clear();
-        grid.currentIndex = 0;
-        grid.positionViewAtBeginning();
         search.forceActiveFocus();
         appear.restart();
     }
@@ -110,21 +112,31 @@ Window {
                     Layout.fillWidth: true
                     background: null
                     font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.35
-                    placeholderText: mediaModel.total > 0 ? qsTr("Search %1 memes").arg(mediaModel.total) : qsTr("Search")
-                    onTextChanged: {
-                        mediaModel.query = text;
-                        grid.currentIndex = 0;
-                    }
+                    placeholderText: picker.mode === "local" && mediaModel.total > 0 ? qsTr("Search %1 memes").arg(mediaModel.total) : qsTr("Search %1").arg(root.modeLabels[picker.mode].toLowerCase())
+                    onTextChanged: picker.query = text
 
                     Keys.onEscapePressed: picker.dismiss()
-                    Keys.onUpPressed: grid.moveCurrentIndexUp()
-                    Keys.onDownPressed: grid.moveCurrentIndexDown()
-                    Keys.onLeftPressed: grid.moveCurrentIndexLeft()
-                    Keys.onRightPressed: grid.moveCurrentIndexRight()
-                    Keys.onTabPressed: grid.moveCurrentIndexRight()
-                    Keys.onBacktabPressed: grid.moveCurrentIndexLeft()
+                    Keys.onUpPressed: root.grid.moveCurrentIndexUp()
+                    Keys.onDownPressed: root.grid.moveCurrentIndexDown()
+                    Keys.onLeftPressed: root.grid.moveCurrentIndexLeft()
+                    Keys.onRightPressed: root.grid.moveCurrentIndexRight()
+                    Keys.onTabPressed: picker.cycleMode(1)
+                    Keys.onBacktabPressed: picker.cycleMode(-1)
                     Keys.onReturnPressed: event => root.chooseCurrent(event.modifiers & Qt.ShiftModifier)
                     Keys.onEnterPressed: event => root.chooseCurrent(event.modifiers & Qt.ShiftModifier)
+                }
+
+                Repeater {
+                    model: picker.modes
+
+                    QQC2.ToolButton {
+                        required property string modelData
+
+                        text: root.modeLabels[modelData]
+                        checked: picker.mode === modelData
+                        focusPolicy: Qt.NoFocus
+                        onClicked: picker.mode = modelData
+                    }
                 }
             }
 
@@ -134,38 +146,16 @@ Window {
                 color: root.hairline
             }
 
-            GridView {
-                id: grid
+            StackLayout {
+                id: grids
 
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 Layout.margins: Kirigami.Units.smallSpacing * 2
-                clip: true
-                cellWidth: Math.floor(width / root.columns)
-                cellHeight: Math.round(cellWidth * 0.78)
-                cacheBuffer: cellHeight * 2
-                boundsBehavior: Flickable.StopAtBounds
-                keyNavigationWraps: false
-                highlightMoveDuration: 0
-                model: mediaModel
-                delegate: MediaTile {
-                    width: grid.cellWidth
-                    height: grid.cellHeight
-                    current: GridView.isCurrentItem
-                    onHovered: grid.currentIndex = index
-                    onChosen: asFile => picker.choose(index, asFile)
-                }
+                currentIndex: picker.modes.indexOf(picker.mode)
 
-                QQC2.ScrollBar.vertical: QQC2.ScrollBar {}
-
-                Kirigami.PlaceholderMessage {
-                    anchors.centerIn: parent
-                    width: parent.width - Kirigami.Units.gridUnit * 4
-                    visible: grid.count === 0
-                    icon.name: mediaModel.total === 0 ? "folder-pictures" : "search"
-                    text: mediaModel.total === 0 ? qsTr("No images or videos in this folder") : qsTr("Nothing matches “%1”").arg(search.text)
-                    explanation: mediaModel.total === 0 ? picker.directory : ""
-                }
+                MediaGrid {}
+                EmojiGrid {}
             }
 
             Rectangle {
@@ -185,12 +175,12 @@ Window {
                     Layout.fillWidth: true
                     elide: Text.ElideMiddle
                     color: picker.notice ? Kirigami.Theme.neutralTextColor : Kirigami.Theme.disabledTextColor
-                    text: picker.notice || (grid.currentItem ? grid.currentItem.name : "")
+                    text: picker.notice || (root.grid.currentItem ? root.grid.currentItem.name : "")
                 }
 
                 QQC2.Label {
                     color: Kirigami.Theme.disabledTextColor
-                    text: qsTr("↵ paste   ⇧↵ paste as file   esc close")
+                    text: picker.mode === "local" ? qsTr("⇥ mode   ↵ paste   ⇧↵ paste as file   esc close") : qsTr("⇥ mode   ↵ paste   esc close")
                 }
 
                 QQC2.ToolButton {
