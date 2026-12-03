@@ -14,58 +14,14 @@ GridView {
     boundsBehavior: Flickable.StopAtBounds
     highlightMoveDuration: 0
     model: emojiModel
-    delegate: Item {
-        id: cell
-
-        required property int index
-        required property string glyph
-        required property string name
-
+    delegate: EmojiTile {
         width: grid.cellWidth
         height: grid.cellHeight
-
-        Rectangle {
-            id: highlight
-
-            anchors.top: parent.top
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.bottom: label.top
-            anchors.margins: Kirigami.Units.smallSpacing / 2
-            radius: Kirigami.Units.cornerRadius
-            color: Kirigami.Theme.highlightColor
-            opacity: 0.3
-            visible: cell.GridView.isCurrentItem
-        }
-
-        Text {
-            anchors.centerIn: highlight
-            text: cell.glyph
-            font.family: "Noto Color Emoji"
-            font.pixelSize: Math.round(grid.cellWidth * 0.45)
-            renderType: Text.QtRendering
-        }
-
-        Caption {
-            id: label
-
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.bottom: parent.bottom
-            anchors.leftMargin: Kirigami.Units.smallSpacing
-            anchors.rightMargin: Kirigami.Units.smallSpacing
-            anchors.bottomMargin: Kirigami.Units.smallSpacing
-            text: cell.name
-            active: cell.GridView.isCurrentItem
-        }
-
-        MouseArea {
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onPositionChanged: grid.currentIndex = cell.index
-            onClicked: picker.choose(cell.index, false)
-        }
+        current: GridView.isCurrentItem
+        starred: picker.favoritesRevision >= 0 && picker.isFavorite("emoji", glyph)
+        onHovered: grid.currentIndex = index
+        onChosen: picker.choose(index, false)
+        onStarToggled: picker.toggleFavorite(index)
     }
 
     FontMetrics {

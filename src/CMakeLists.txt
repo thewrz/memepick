@@ -1,5 +1,6 @@
 qt_add_executable(memepick
     emojimodel.cpp
+    favoritesmodel.cpp
     main.cpp
     mediamodel.cpp
     picker.cpp
@@ -15,8 +16,11 @@ qt_add_qml_module(memepick
     QML_FILES
         Caption.qml
         EmojiGrid.qml
+        EmojiTile.qml
+        FavoritesGrid.qml
         Main.qml
         MediaGrid.qml
+        StarButton.qml
         VideoPreview.qml
         MediaTile.qml
 )

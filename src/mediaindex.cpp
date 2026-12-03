@@ -47,6 +47,29 @@ std::optional<MediaKind> MediaIndex::kindForFileName(const QString &fileName)
     return found == kinds.constEnd() ? std::nullopt : std::optional<MediaKind>(*found);
 }
 
+QString MediaIndex::kindName(MediaKind kind)
+{
+    switch (kind) {
+    case MediaKind::Animated:
+        return QStringLiteral("animated");
+    case MediaKind::Video:
+        return QStringLiteral("video");
+    case MediaKind::Still:
+        break;
+    }
+    return QStringLiteral("still");
+}
+
+MediaKind MediaIndex::kindFromName(const QString &name)
+{
+    for (const MediaKind kind : {MediaKind::Animated, MediaKind::Video}) {
+        if (kindName(kind) == name) {
+            return kind;
+        }
+    }
+    return MediaKind::Still;
+}
+
 QList<MediaItem> MediaIndex::scanDirectory(const QString &root, const QList<MediaItem> &previous)
 {
     QHash<QString, const MediaItem *> known;

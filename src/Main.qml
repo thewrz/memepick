@@ -10,7 +10,8 @@ Window {
     readonly property GridView grid: grids.children[grids.currentIndex]
     readonly property var modeLabels: ({
             "local": qsTr("Memes"),
-            "emoji": qsTr("Emoji")
+            "emoji": qsTr("Emoji"),
+            "favorites": qsTr("Favorites")
         })
     readonly property color hairline: Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.14)
 
@@ -120,6 +121,12 @@ Window {
                     Keys.onDownPressed: root.grid.moveCurrentIndexDown()
                     Keys.onLeftPressed: root.grid.moveCurrentIndexLeft()
                     Keys.onRightPressed: root.grid.moveCurrentIndexRight()
+                    Keys.onPressed: event => {
+                        if (event.key === Qt.Key_D && (event.modifiers & Qt.ControlModifier)) {
+                            picker.toggleFavorite(root.grid.currentIndex);
+                            event.accepted = true;
+                        }
+                    }
                     Keys.onTabPressed: picker.cycleMode(1)
                     Keys.onBacktabPressed: picker.cycleMode(-1)
                     Keys.onReturnPressed: event => root.chooseCurrent(event.modifiers & Qt.ShiftModifier)
@@ -156,6 +163,7 @@ Window {
 
                 MediaGrid {}
                 EmojiGrid {}
+                FavoritesGrid {}
             }
 
             Rectangle {
@@ -180,7 +188,7 @@ Window {
 
                 QQC2.Label {
                     color: Kirigami.Theme.disabledTextColor
-                    text: picker.mode === "local" ? qsTr("⇥ mode   ↵ paste   ⇧↵ paste as file   esc close") : qsTr("⇥ mode   ↵ paste   esc close")
+                    text: picker.mode === "emoji" ? qsTr("⇥ mode   ↵ paste   ^D star   esc close") : qsTr("⇥ mode   ↵ paste   ⇧↵ as file   ^D star   esc close")
                 }
 
                 QQC2.ToolButton {

@@ -2,12 +2,15 @@
 
 #include "clipboardpayload.h"
 #include "emojimodel.h"
+#include "favoritesmodel.h"
+#include "mediaindex.h"
 #include "mediamodel.h"
 #include "portalpaste.h"
 #include "settings.h"
 
 #include <QClipboard>
 #include <QFileDialog>
+#include <QFileInfo>
 #include <QGuiApplication>
 #include <QMimeData>
 #include <QTimer>
@@ -20,12 +23,16 @@ namespace
 constexpr auto focusReturnDelay = 120ms;
 const QString localMode = QStringLiteral("local");
 const QString emojiMode = QStringLiteral("emoji");
+const QString favoritesMode = QStringLiteral("favorites");
+const QString mediaType = QStringLiteral("media");
+const QString emojiType = QStringLiteral("emoji");
 }
 
-Picker::Picker(MediaModel *media, EmojiModel *emoji, QObject *parent)
+Picker::Picker(MediaModel *media, EmojiModel *emoji, FavoritesModel *favorites, QObject *parent)
     : QObject(parent)
     , m_model(media)
     , m_emoji(emoji)
+    , m_favorites(favorites)
     , m_mode(localMode)
     , m_paste(new PortalPaste(Settings::restoreToken(), this))
 {
@@ -33,6 +40,13 @@ Picker::Picker(MediaModel *media, EmojiModel *emoji, QObject *parent)
     connect(m_paste, &PortalPaste::restoreTokenChanged, this, &Settings::setRestoreToken);
     connect(m_paste, &PortalPaste::failed, this, [this](const QString &reason) {
         setNotice(tr("Copied, but not pasted: %1").arg(reason));
+    });
+    connect(m_favorites, &FavoritesModel::changed, this, [this] {
+        ++m_favoritesRevision;
+        Q_EMIT favoritesChanged();
+    });
+    connect(m_favorites, &FavoritesModel::saveFailed, this, [this](const QString &reason) {
+        setNotice(tr("Favorites could not be saved: %1").arg(reason));
     });
     m_paste->prepare();
 }
@@ -64,7 +78,7 @@ QString Picker::notice() const
 
 QStringList Picker::modes() const
 {
-    return {localMode, emojiMode};
+    return {localMode, emojiMode, favoritesMode};
 }
 
 QString Picker::mode() const
@@ -101,6 +115,7 @@ void Picker::setQuery(const QString &query)
     m_query = query;
     m_model->setQuery(query);
     m_emoji->setQuery(query);
+    m_favorites->setQuery(query);
     Q_EMIT queryChanged();
 }
 
@@ -120,17 +135,54 @@ void Picker::dismiss()
 
 void Picker::choose(int row, bool asFile)
 {
+    if (const auto favorite = favoriteAt(row)) {
+        chooseFavorite(*favorite, asFile);
+    }
+}
+
+std::optional<Favorite> Picker::favoriteAt(int row) const
+{
+    if (m_mode == favoritesMode) {
+        return m_favorites->itemAt(row);
+    }
     if (m_mode == emojiMode) {
-        if (const auto emoji = m_emoji->itemAt(row)) {
-            auto *text = new QMimeData;
-            text->setText(emoji->glyph);
-            copyAndPaste(text);
+        const auto emoji = m_emoji->itemAt(row);
+        return emoji ? std::optional<Favorite>({emojiType, emoji->glyph, emoji->name}) : std::nullopt;
+    }
+    const auto item = m_model->itemAt(row);
+    return item ? std::optional<Favorite>({mediaType, item->path, MediaIndex::caption(*item), MediaIndex::kindName(item->kind)}) : std::nullopt;
+}
+
+void Picker::chooseFavorite(const Favorite &favorite, bool asFile)
+{
+    if (favorite.type == mediaType) {
+        if (!QFileInfo::exists(favorite.id)) {
+            setNotice(tr("%1 is no longer there").arg(favorite.id));
+            return;
         }
+        const MediaItem item{favorite.id, {}, MediaIndex::kindFromName(favorite.kind), {}};
+        copyAndPaste(ClipboardPayload::build(item, asFile ? ClipboardPayload::Form::File : ClipboardPayload::Form::Auto).release());
         return;
     }
-    if (const auto item = m_model->itemAt(row)) {
-        const auto form = asFile ? ClipboardPayload::Form::File : ClipboardPayload::Form::Auto;
-        copyAndPaste(ClipboardPayload::build(*item, form).release());
+    auto *text = new QMimeData;
+    text->setText(favorite.id);
+    copyAndPaste(text);
+}
+
+int Picker::favoritesRevision() const
+{
+    return m_favoritesRevision;
+}
+
+bool Picker::isFavorite(const QString &type, const QString &id) const
+{
+    return m_favorites->contains(type, id);
+}
+
+void Picker::toggleFavorite(int row)
+{
+    if (const auto favorite = favoriteAt(row)) {
+        m_favorites->toggle(*favorite);
     }
 }
 

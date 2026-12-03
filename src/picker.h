@@ -1,8 +1,12 @@
 #pragma once
 
+#include "favorites.h"
+
 #include <QObject>
+#include <optional>
 
 class EmojiModel;
+class FavoritesModel;
 class MediaModel;
 class PortalPaste;
 class QMimeData;
@@ -17,9 +21,11 @@ class Picker : public QObject
     Q_PROPERTY(QStringList modes READ modes CONSTANT)
     Q_PROPERTY(QString mode READ mode WRITE setMode NOTIFY modeChanged)
     Q_PROPERTY(QString query READ query WRITE setQuery NOTIFY queryChanged)
+    /** Changes whenever anything is starred or unstarred; bind to it to re-ask isFavorite(). */
+    Q_PROPERTY(int favoritesRevision READ favoritesRevision NOTIFY favoritesChanged)
 
 public:
-    Picker(MediaModel *media, EmojiModel *emoji, QObject *parent = nullptr);
+    Picker(MediaModel *media, EmojiModel *emoji, FavoritesModel *favorites, QObject *parent = nullptr);
 
     bool isOpen() const;
     QString directory() const;
@@ -27,7 +33,7 @@ public:
     /** The last problem worth telling the user about; empty when there is none. */
     QString notice() const;
 
-    /** Mode identifiers in Tab order: "local", then "emoji". */
+    /** Mode identifiers in Tab order: "local", "emoji", "favorites". */
     QStringList modes() const;
     QString mode() const;
     void setMode(const QString &mode);
@@ -44,21 +50,31 @@ public:
     Q_INVOKABLE void choose(int row, bool asFile);
     Q_INVOKABLE void browseForDirectory();
 
+    int favoritesRevision() const;
+    Q_INVOKABLE bool isFavorite(const QString &type, const QString &id) const;
+    /** Stars or unstars the active mode's item at @p row. */
+    Q_INVOKABLE void toggleFavorite(int row);
+
 Q_SIGNALS:
     void openChanged();
     void directoryChanged();
     void noticeChanged();
     void modeChanged();
     void queryChanged();
+    void favoritesChanged();
 
 private:
     void setOpen(bool open);
     void setNotice(const QString &notice);
 
     void copyAndPaste(QMimeData *contents);
+    void chooseFavorite(const Favorite &favorite, bool asFile);
+    std::optional<Favorite> favoriteAt(int row) const;
 
     MediaModel *m_model;
     EmojiModel *m_emoji;
+    FavoritesModel *m_favorites;
+    int m_favoritesRevision = 0;
     QString m_mode;
     QString m_query;
     PortalPaste *m_paste;

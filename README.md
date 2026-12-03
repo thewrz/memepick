@@ -7,6 +7,8 @@ you were in. Tab switches between modes without losing what you typed.
 - Fuzzy filename search over a folder (recursive), newest first when the query is empty
 - Live thumbnail grid for stills, GIFs/animated WebP and videos; the hovered or selected tile plays in place
 - Stills go on the clipboard as image data; animations and videos as a file reference, so they stay animated
+- A caption under every tile: the file's comment and tags (as edited in Dolphin) or its bare name; tags are searchable
+- Favorites: star anything from any mode and reach it from its own tab
 - Emoji mode searches names and keywords from the dictionary Plasma's own emoji picker ships
 - Stays resident with thumbnails held in memory, so the overlay opens instantly
 
@@ -16,7 +18,8 @@ you were in. Tab switches between modes without losing what you typed.
 |---|---|
 | `Meta+Shift+G` | Open (rebind in System Settings → Shortcuts → Memepick) |
 | type | Filter |
-| `Tab` / `Shift+Tab` | Next / previous mode (Memes, Emoji); the query carries over |
+| `Tab` / `Shift+Tab` | Next / previous mode (Memes, Emoji, Favorites); the query carries over |
+| `Ctrl+D` | Star or unstar the selection (or click the star on a tile) |
 | arrows | Move through the grid |
 | `Enter` | Paste the selection (the top hit unless you moved) |
 | `Shift+Enter` | Paste as a file instead of image data |

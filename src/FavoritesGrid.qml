@@ -1,0 +1,74 @@
+import QtQuick
+import QtQuick.Controls as QQC2
+import Qt.labs.qmlmodels
+import org.kde.kirigami as Kirigami
+
+// Starred items of every mode in one grid; each row picks the tile that suits its type.
+GridView {
+    id: grid
+
+    readonly property int columns: 4
+
+    clip: true
+    cellWidth: Math.floor(width / columns)
+    cellHeight: Math.round(cellWidth * 0.78) + captionMetrics.height + Kirigami.Units.smallSpacing
+    boundsBehavior: Flickable.StopAtBounds
+    highlightMoveDuration: 0
+    model: favoritesModel
+    delegate: DelegateChooser {
+        role: "type"
+
+        DelegateChoice {
+            roleValue: "media"
+
+            MediaTile {
+                width: grid.cellWidth
+                height: grid.cellHeight
+                current: GridView.isCurrentItem
+                starred: true
+                onHovered: grid.currentIndex = index
+                onChosen: asFile => picker.choose(index, asFile)
+                onStarToggled: picker.toggleFavorite(index)
+            }
+        }
+
+        DelegateChoice {
+            roleValue: "emoji"
+
+            EmojiTile {
+                width: grid.cellWidth
+                height: grid.cellHeight
+                current: GridView.isCurrentItem
+                starred: true
+                onHovered: grid.currentIndex = index
+                onChosen: picker.choose(index, false)
+                onStarToggled: picker.toggleFavorite(index)
+            }
+        }
+    }
+
+    FontMetrics {
+        id: captionMetrics
+
+        font: Kirigami.Theme.smallFont
+    }
+
+    Connections {
+        target: favoritesModel
+
+        function onModelReset() {
+            grid.currentIndex = Math.min(grid.currentIndex, Math.max(0, grid.count - 1));
+        }
+    }
+
+    QQC2.ScrollBar.vertical: QQC2.ScrollBar {}
+
+    Kirigami.PlaceholderMessage {
+        anchors.centerIn: parent
+        width: parent.width - Kirigami.Units.gridUnit * 4
+        visible: grid.count === 0
+        icon.name: "starred-symbolic"
+        text: picker.query ? qsTr("No favorite matches “%1”").arg(picker.query) : qsTr("No favorites yet")
+        explanation: picker.query ? "" : qsTr("Star anything with the star on its tile, or Ctrl+D on the selection.")
+    }
+}

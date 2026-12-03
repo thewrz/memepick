@@ -14,19 +14,6 @@ namespace
 /** Roughly what the thumbnail cache holds: the first dozens of screens of an unfiltered grid. */
 constexpr qsizetype warmCount = 400;
 
-QString kindName(MediaKind kind)
-{
-    switch (kind) {
-    case MediaKind::Animated:
-        return QStringLiteral("animated");
-    case MediaKind::Video:
-        return QStringLiteral("video");
-    case MediaKind::Still:
-        break;
-    }
-    return QStringLiteral("still");
-}
-
 bool sameFiles(const QList<MediaItem> &a, const QList<MediaItem> &b)
 {
     return std::ranges::equal(a, b, [](const MediaItem &x, const MediaItem &y) {
@@ -60,7 +47,7 @@ QVariant MediaModel::data(const QModelIndex &index, int role) const
     case CaptionRole:
         return MediaIndex::caption(*item);
     case KindRole:
-        return kindName(item->kind);
+        return MediaIndex::kindName(item->kind);
     case ThumbnailRole:
         return QString(QStringLiteral("image://thumb/") + QString::fromLatin1(QUrl::toPercentEncoding(ThumbnailCache::keyFor(*item))));
     default:
