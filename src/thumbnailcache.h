@@ -8,6 +8,7 @@
 #include <QMutex>
 #include <QObject>
 #include <QSet>
+#include <QThreadPool>
 
 #include <functional>
 #include <optional>
@@ -23,7 +24,7 @@ class ThumbnailCache : public QObject
     Q_OBJECT
 
 public:
-    using QObject::QObject;
+    explicit ThumbnailCache(QObject *parent = nullptr);
 
     /** Cache key for an item; changes when the file is modified, so a replaced file is re-thumbnailed. */
     static QString keyFor(const MediaItem &item);
@@ -47,6 +48,7 @@ private:
     /** Keys being loaded, each with the callbacks waiting on it. */
     QHash<QString, QList<std::function<void()>>> m_pending;
     QSet<QString> m_decoding;
+    QThreadPool m_decoders;
     mutable QMutex m_mutex;
     QCache<QString, QImage> m_images{96 * 1024};
 };

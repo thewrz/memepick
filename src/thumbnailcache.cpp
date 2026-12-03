@@ -10,6 +10,10 @@
 #include <QUrl>
 #include <QtConcurrentRun>
 
+#ifdef __GLIBC__
+#include <malloc.h>
+#endif
+
 namespace
 {
 /** Logical size of the box KIO fits a thumbnail into: a little over one tile, so a cropped fill stays sharp. */
@@ -33,6 +37,14 @@ QString pathOf(const QString &key)
 {
     return key.left(key.lastIndexOf(keySeparator));
 }
+}
+
+ThumbnailCache::ThumbnailCache(QObject *parent)
+    : QObject(parent)
+{
+    // Full-size decodes are memory hungry; a couple at a time keeps the peak (and what the
+    // allocator holds on to afterwards) small.
+    m_decoders.setMaxThreadCount(2);
 }
 
 QString ThumbnailCache::keyFor(const MediaItem &item)
@@ -116,7 +128,7 @@ void ThumbnailCache::store(const QString &key, const QImage &image)
 void ThumbnailCache::decodeOurselves(const QString &key, const QSize &box)
 {
     m_decoding.insert(key);
-    QtConcurrent::run(decodeScaled, pathOf(key), box).then(this, [this, key](const QImage &image) {
+    QtConcurrent::run(&m_decoders, decodeScaled, pathOf(key), box).then(this, [this, key](const QImage &image) {
         if (!image.isNull()) {
             store(key, image);
         }
@@ -131,4 +143,11 @@ void ThumbnailCache::settle(const QString &key)
     for (const auto &done : waiting) {
         done();
     }
+#ifdef __GLIBC__
+    if (m_pending.isEmpty()) {
+        // A warm-up decodes hundreds of megabytes in passing; hand the freed pages back to the
+        // system instead of carrying them for the life of the service.
+        malloc_trim(0);
+    }
+#endif
 }
