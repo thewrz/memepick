@@ -22,6 +22,7 @@ qt_add_qml_module(memepick
         GifGrid.qml
         Main.qml
         MediaGrid.qml
+        SettingsWindow.qml
         StarButton.qml
         VideoPreview.qml
         MediaTile.qml
@@ -45,3 +46,4 @@ install(FILES ${CMAKE_CURRENT_BINARY_DIR}/io.github.thewrz.memepick.service DEST
 set(MEMEPICK_AUTOSTART_DIR ${KDE_INSTALL_FULL_AUTOSTARTDIR} CACHE PATH "Where the login autostart entry is installed")
 configure_file(../data/io.github.thewrz.memepick.autostart.desktop.in io.github.thewrz.memepick.autostart.desktop @ONLY)
 install(FILES ${CMAKE_CURRENT_BINARY_DIR}/io.github.thewrz.memepick.autostart.desktop DESTINATION ${MEMEPICK_AUTOSTART_DIR})
+install(FILES ../data/io.github.thewrz.memepick.metainfo.xml DESTINATION ${KDE_INSTALL_METAINFODIR})

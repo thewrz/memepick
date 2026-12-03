@@ -21,6 +21,9 @@ MediaKind kindFromName(const QString &name);
  */
 QList<MediaItem> scanDirectory(const QString &root, const QList<MediaItem> &previous = {});
 
+/** scanDirectory() over several roots as one list, newest first; a file reachable twice is listed once. */
+QList<MediaItem> scanDirectories(const QStringList &roots, const QList<MediaItem> &previous = {});
+
 /** The line shown under a tile: the comment, or the bare file name without one, then the tags as hashtags. */
 QString caption(const MediaItem &item);
 

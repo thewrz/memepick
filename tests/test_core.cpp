@@ -92,6 +92,20 @@ private Q_SLOTS:
         QCOMPARE(found, QStringList({QStringLiteral("cats/sink"), QStringLiteral("epic_cat")}));
     }
 
+    void severalFoldersScanAsOneListWithoutDuplicates()
+    {
+        QTemporaryDir first;
+        QTemporaryDir second;
+        touch(first.filePath(QStringLiteral("a.png")));
+        touch(second.filePath(QStringLiteral("b.gif")));
+        QVERIFY(QFile::link(first.filePath(QStringLiteral("a.png")), second.filePath(QStringLiteral("same_as_a.png"))));
+
+        QStringList found = names(MediaIndex::scanDirectories({first.path(), second.path(), first.path()}));
+        found.sort();
+        QCOMPARE(found, QStringList({QStringLiteral("a"), QStringLiteral("b")}));
+        QVERIFY(MediaIndex::scanDirectories({}).isEmpty());
+    }
+
     void scanOfMissingDirectoryIsEmpty()
     {
         QVERIFY(MediaIndex::scanDirectory(QStringLiteral("/nonexistent/memepick")).isEmpty());

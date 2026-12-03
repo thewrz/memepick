@@ -4,6 +4,7 @@
 #include <QDirIterator>
 #include <QHash>
 #include <QImageReader>
+#include <QSet>
 
 #include <KFileMetaData/UserMetaData>
 
@@ -99,6 +100,26 @@ QList<MediaItem> MediaIndex::scanDirectory(const QString &root, const QList<Medi
                       attributes.tags()});
     }
     std::ranges::sort(items, [](const MediaItem &a, const MediaItem &b) {
+        return a.modified > b.modified;
+    });
+    return items;
+}
+
+QList<MediaItem> MediaIndex::scanDirectories(const QStringList &roots, const QList<MediaItem> &previous)
+{
+    QList<MediaItem> items;
+    QSet<QString> seen;
+    for (const QString &root : roots) {
+        for (const MediaItem &item : scanDirectory(root, previous)) {
+            // Canonical, so overlapping roots and symlinks do not show the same file twice.
+            const QString identity = QFileInfo(item.path).canonicalFilePath();
+            if (!seen.contains(identity)) {
+                seen.insert(identity);
+                items.append(item);
+            }
+        }
+    }
+    std::ranges::stable_sort(items, [](const MediaItem &a, const MediaItem &b) {
         return a.modified > b.modified;
     });
     return items;
