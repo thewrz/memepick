@@ -52,3 +52,11 @@ permission is declined the pick is still on the clipboard; paste it yourself.
 
 The keystroke is positional (the physical Ctrl and the QWERTY "V" key), so it assumes Ctrl+V pastes
 on your layout.
+
+## Checking the overlay without touching your desktop
+
+```bash
+scripts/capture-overlay.sh /tmp/memepick.png --mode emoji
+```
+
+This runs the built binary in a headless KWin with its own D-Bus session and writes a screenshot.

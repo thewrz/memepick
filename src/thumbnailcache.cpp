@@ -3,14 +3,15 @@
 #include <KFileItem>
 #include <KIO/PreviewJob>
 
+#include <QGuiApplication>
 #include <QHash>
 #include <QPixmap>
 #include <QUrl>
 
 namespace
 {
-/** KIO fits the thumbnail inside this box; well above the tile size so a cropped fill stays sharp. */
-constexpr QSize thumbnailBox{384, 384};
+/** Logical size of the box KIO fits a thumbnail into: a little over one tile, so a cropped fill stays sharp. */
+constexpr int thumbnailBox = 256;
 constexpr QLatin1Char keySeparator('?');
 
 QString pathOf(const QString &key)
@@ -51,7 +52,7 @@ void ThumbnailCache::load(const QStringList &keys, const std::function<void()> &
     }
 
     const QStringList plugins = KIO::PreviewJob::availablePlugins();
-    KIO::PreviewJob *job = KIO::filePreview(files, thumbnailBox, &plugins);
+    KIO::PreviewJob *job = KIO::filePreview(files, QSize(thumbnailBox, thumbnailBox) * qGuiApp->devicePixelRatio(), &plugins);
     job->setIgnoreMaximumSize(true);
     connect(job, &KIO::PreviewJob::gotPreview, this, [this, keyByUrl](const KFileItem &file, const QPixmap &preview) {
         const QImage image = preview.toImage();
