@@ -7,6 +7,9 @@ GridView {
 
     readonly property int columns: 4
 
+    // Nothing plays or scrolls its caption unless this grid is actually on screen.
+    readonly property bool live: visible && picker.open
+
     clip: true
     cellWidth: Math.floor(width / columns)
     cellHeight: Math.round(cellWidth * 0.78) + captionMetrics.height + Kirigami.Units.smallSpacing
@@ -21,7 +24,7 @@ GridView {
 
         width: grid.cellWidth
         height: grid.cellHeight
-        current: GridView.isCurrentItem
+        current: GridView.isCurrentItem && grid.live
         showBadge: false
         playSource: play
         starred: picker.favoritesRevision >= 0 && picker.isFavorite("gif", slug)
