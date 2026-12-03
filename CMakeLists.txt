@@ -1,0 +1,36 @@
+cmake_minimum_required(VERSION 3.22)
+project(memepick VERSION 0.1.0 LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_AUTOMOC ON)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+find_package(ECM 6.0 REQUIRED NO_MODULE)
+list(APPEND CMAKE_MODULE_PATH ${ECM_MODULE_PATH})
+include(KDEInstallDirs)
+
+find_package(Qt6 6.6 REQUIRED COMPONENTS Core Gui Widgets Qml Quick QuickControls2 DBus Concurrent Test)
+find_package(KF6 6.0 REQUIRED COMPONENTS CoreAddons Config DBusAddons KIO)
+find_package(LayerShellQt REQUIRED)
+qt_standard_project_setup(REQUIRES 6.6)
+
+add_compile_options(-Wall -Wextra -Wpedantic)
+
+add_library(memepickcore STATIC
+    src/mediaindex.cpp
+    src/fuzzyrank.cpp
+    src/clipboardpayload.cpp
+)
+target_include_directories(memepickcore PUBLIC src)
+target_link_libraries(memepickcore PUBLIC Qt6::Gui KF6::CoreAddons)
+
+add_subdirectory(src)
+
+include(CTest)
+if(BUILD_TESTING)
+    add_executable(test_core tests/test_core.cpp)
+    target_link_libraries(test_core PRIVATE memepickcore Qt6::Test)
+    add_test(NAME core COMMAND test_core)
+    set_tests_properties(core PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+endif()
