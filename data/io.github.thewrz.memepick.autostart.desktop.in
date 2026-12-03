@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Memepick (background service)
+Exec=@KDE_INSTALL_FULL_BINDIR@/memepick --service
+Icon=insert-image
+NoDisplay=true
+X-KDE-autostart-phase=2
