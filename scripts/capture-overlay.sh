@@ -22,6 +22,10 @@ out="$(realpath "$1")"
 shift
 root="$(cd "$(dirname "$0")/.." && pwd)"
 export MEMEPICK_BIN="${MEMEPICK_BIN:-$root/build/bin/memepick}"
+# The isolated session's portal must never overwrite the real session's stored paste permission.
+XDG_STATE_HOME="$(mktemp -d)"
+export XDG_STATE_HOME
+trap 'rm -rf "$XDG_STATE_HOME"' EXIT
 # The permission overrides only affect the throwaway compositor started below.
 export KWIN_WAYLAND_NO_PERMISSION_CHECKS=1 KWIN_SCREENSHOT_NO_PERMISSION_CHECKS=1
 

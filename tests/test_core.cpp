@@ -1,5 +1,6 @@
 #include "clipboardpayload.h"
 #include "emojidict.h"
+#include "favorites.h"
 #include "fuzzyrank.h"
 #include "mediaindex.h"
 
@@ -182,6 +183,39 @@ private Q_SLOTS:
         QBENCHMARK {
             QCOMPARE(MediaIndex::scanDirectory(dir.path(), first).size(), 5000);
         }
+    }
+
+    void togglingAFavoriteAddsItFirstThenRemovesIt()
+    {
+        const Favorite rocket{QStringLiteral("emoji"), QStringLiteral("🚀"), QStringLiteral("rocket")};
+        const Favorite cat{QStringLiteral("media"), QStringLiteral("/memes/cat.gif"), QStringLiteral("cat"), QStringLiteral("animated")};
+
+        const QList<Favorite> one = Favorites::toggled({}, rocket);
+        const QList<Favorite> two = Favorites::toggled(one, cat);
+        QCOMPARE(two, QList<Favorite>({cat, rocket}));
+        QVERIFY(Favorites::contains(two, QStringLiteral("emoji"), QStringLiteral("🚀")));
+        // Same id under another type is a different item.
+        QVERIFY(!Favorites::contains(two, QStringLiteral("media"), QStringLiteral("🚀")));
+
+        QCOMPARE(Favorites::toggled(two, rocket), QList<Favorite>{cat});
+        QCOMPARE(one, QList<Favorite>{rocket});
+    }
+
+    void favoritesRoundTripThroughJson()
+    {
+        const QList<Favorite> favorites{
+            {QStringLiteral("gif"), QStringLiteral("42"), QStringLiteral("Hello"), {}, QStringLiteral("https://x/p.jpg"), QStringLiteral("https://x/a.gif")},
+            {QStringLiteral("media"), QStringLiteral("/memes/cat.gif"), QStringLiteral("cat"), QStringLiteral("animated")},
+        };
+        QCOMPARE(Favorites::fromJson(Favorites::toJson(favorites)), favorites);
+    }
+
+    void unreadableFavoritesAreEmptyAndIncompleteEntriesDropped()
+    {
+        QVERIFY(Favorites::fromJson(QByteArrayLiteral("not json")).isEmpty());
+        QVERIFY(Favorites::fromJson(QByteArrayLiteral("[1,2]")).isEmpty());
+        const QByteArray json = QByteArrayLiteral(R"({"favorites":[{"type":"emoji"},{"type":"emoji","id":"x","caption":"ok"}]})");
+        QCOMPARE(Favorites::fromJson(json).size(), 1);
     }
 
     void emojiDictRoundTrips()

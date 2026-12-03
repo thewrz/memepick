@@ -10,6 +10,11 @@ namespace MediaIndex
 /** Kind for a file name, or nullopt when the extension is not a supported media type. */
 std::optional<MediaKind> kindForFileName(const QString &fileName);
 
+/** "still", "animated" or "video": how a kind is spelled in QML and in stored favorites. */
+QString kindName(MediaKind kind);
+/** The inverse of kindName(); an unknown name is a still. */
+MediaKind kindFromName(const QString &name);
+
 /**
  * Recursively lists supported media under @p root, newest first. Hidden entries are skipped.
  * Files unchanged since @p previous (an earlier scan) are not opened again.

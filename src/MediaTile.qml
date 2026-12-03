@@ -12,12 +12,14 @@ Item {
     required property string kind
     required property string thumbnail
     property bool current: false
+    property bool starred: false
 
     readonly property url fileUrl: "file://" + path.split("/").map(encodeURIComponent).join("/")
     readonly property real corner: Kirigami.Units.cornerRadius * 1.5
 
     signal hovered
     signal chosen(bool asFile)
+    signal starToggled
 
     Item {
         id: content
@@ -151,5 +153,14 @@ Item {
         cursorShape: Qt.PointingHandCursor
         onPositionChanged: tile.hovered()
         onClicked: mouse => tile.chosen(mouse.modifiers & Qt.ShiftModifier)
+    }
+
+    StarButton {
+        anchors.top: content.top
+        anchors.left: content.left
+        anchors.margins: Kirigami.Units.smallSpacing * 1.5
+        visible: tile.current || tile.starred
+        starred: tile.starred
+        onToggled: tile.starToggled()
     }
 }
