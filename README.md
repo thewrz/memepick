@@ -139,6 +139,13 @@ journalctl --user QT_CATEGORY=memepick.overlay + QT_CATEGORY=memepick.paste --si
 
 Filtering on the category keeps the video decoder's chatter out of the way.
 
+The media folders are watched, so a rename or a new file shows up without restarting anything.
+Each rescan that found a change is logged under `memepick.index`:
+
+```bash
+journalctl --user QT_CATEGORY=memepick.index --since "10 minutes ago"
+```
+
 For key-by-key detail, start the service with `QT_LOGGING_RULES="memepick.*.debug=true"`.
 
 ## Emoji data
