@@ -8,6 +8,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Switching away from the open overlay (Alt+Tab, for instance) now closes it. It used to stay on
+  top and take the keyboard back from the window just switched to.
 - Escape closes the overlay wherever focus is inside it, and focus that strays from the search
   field is returned to it, so the overlay can no longer hold the keyboard with no way out.
 - The paste keystroke is sent one event at a time, each confirmed before the next, and a key that
