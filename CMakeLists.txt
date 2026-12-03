@@ -10,7 +10,7 @@ find_package(ECM 6.0 REQUIRED NO_MODULE)
 list(APPEND CMAKE_MODULE_PATH ${ECM_MODULE_PATH})
 include(KDEInstallDirs)
 
-find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Widgets Qml Quick QuickControls2 DBus Concurrent Test)
+find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Widgets Qml Quick QuickControls2 DBus Concurrent Network Test)
 find_package(KF6 6.0 REQUIRED COMPONENTS CoreAddons Config DBusAddons FileMetaData KIO Kirigami)
 # Only used from QML, but a missing module should fail at configure time, not at first launch.
 find_package(LayerShellQt REQUIRED)
@@ -24,6 +24,7 @@ add_library(memepickcore STATIC
     src/clipboardpayload.cpp
     src/emojidict.cpp
     src/favorites.cpp
+    src/klipy.cpp
 )
 target_include_directories(memepickcore PUBLIC src)
 target_link_libraries(memepickcore PUBLIC Qt6::Gui KF6::CoreAddons PRIVATE KF6::FileMetaData)

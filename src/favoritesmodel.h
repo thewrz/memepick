@@ -19,7 +19,7 @@ public:
         PathRole,
         ThumbnailRole,
         GlyphRole,
-        PreviewRole,
+        PlayRole,
     };
 
     explicit FavoritesModel(QObject *parent = nullptr);

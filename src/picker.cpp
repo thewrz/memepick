@@ -3,6 +3,7 @@
 #include "clipboardpayload.h"
 #include "emojimodel.h"
 #include "favoritesmodel.h"
+#include "gifmodel.h"
 #include "mediaindex.h"
 #include "mediamodel.h"
 #include "portalpaste.h"
@@ -22,15 +23,18 @@ namespace
 /** Time for the compositor to hand keyboard focus back to the window under the overlay. */
 constexpr auto focusReturnDelay = 120ms;
 const QString localMode = QStringLiteral("local");
+const QString gifMode = QStringLiteral("gif");
 const QString emojiMode = QStringLiteral("emoji");
 const QString favoritesMode = QStringLiteral("favorites");
 const QString mediaType = QStringLiteral("media");
 const QString emojiType = QStringLiteral("emoji");
+const QString gifType = QStringLiteral("gif");
 }
 
-Picker::Picker(MediaModel *media, EmojiModel *emoji, FavoritesModel *favorites, QObject *parent)
+Picker::Picker(MediaModel *media, GifModel *gifs, EmojiModel *emoji, FavoritesModel *favorites, QObject *parent)
     : QObject(parent)
     , m_model(media)
+    , m_gifs(gifs)
     , m_emoji(emoji)
     , m_favorites(favorites)
     , m_mode(localMode)
@@ -78,7 +82,7 @@ QString Picker::notice() const
 
 QStringList Picker::modes() const
 {
-    return {localMode, emojiMode, favoritesMode};
+    return {localMode, gifMode, emojiMode, favoritesMode};
 }
 
 QString Picker::mode() const
@@ -92,6 +96,7 @@ void Picker::setMode(const QString &mode)
         return;
     }
     m_mode = mode;
+    m_gifs->setActive(m_open && m_mode == gifMode);
     Q_EMIT modeChanged();
 }
 
@@ -114,6 +119,7 @@ void Picker::setQuery(const QString &query)
     }
     m_query = query;
     m_model->setQuery(query);
+    m_gifs->setQuery(query);
     m_emoji->setQuery(query);
     m_favorites->setQuery(query);
     Q_EMIT queryChanged();
@@ -145,6 +151,10 @@ std::optional<Favorite> Picker::favoriteAt(int row) const
     if (m_mode == favoritesMode) {
         return m_favorites->itemAt(row);
     }
+    if (m_mode == gifMode) {
+        const auto gif = m_gifs->itemAt(row);
+        return gif ? std::optional<Favorite>({gifType, gif->slug, Klipy::caption(*gif), {}, gif->still.toString(), gif->link.toString()}) : std::nullopt;
+    }
     if (m_mode == emojiMode) {
         const auto emoji = m_emoji->itemAt(row);
         return emoji ? std::optional<Favorite>({emojiType, emoji->glyph, emoji->name}) : std::nullopt;
@@ -165,8 +175,20 @@ void Picker::chooseFavorite(const Favorite &favorite, bool asFile)
         return;
     }
     auto *text = new QMimeData;
-    text->setText(favorite.id);
+    if (favorite.type == gifType) {
+        // KLIPY's terms rule out re-hosting their media, so a GIF is pasted as its link, untouched.
+        text->setText(favorite.link);
+        m_gifs->registerShare(favorite.id, m_query);
+    } else {
+        text->setText(favorite.id);
+    }
     copyAndPaste(text);
+}
+
+void Picker::setGifKey(const QString &key)
+{
+    Settings::setGifKey(key);
+    m_gifs->setKey(key);
 }
 
 int Picker::favoritesRevision() const
@@ -216,6 +238,7 @@ void Picker::setOpen(bool open)
         return;
     }
     m_open = open;
+    m_gifs->setActive(m_open && m_mode == gifMode);
     Q_EMIT openChanged();
 }
 
