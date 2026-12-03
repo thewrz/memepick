@@ -3,9 +3,10 @@
 #include <QLoggingCategory>
 
 /**
- * Log categories. Info and above reach the journal by default:
+ * Log categories. Info and above reach the journal by default, with the category in the
+ * QT_CATEGORY field:
  *
- *     journalctl --user -t memepick -f
+ *     journalctl --user QT_CATEGORY=memepick.overlay + QT_CATEGORY=memepick.paste -f
  *
  * Debug detail is switched on with QT_LOGGING_RULES="memepick.*.debug=true".
  */

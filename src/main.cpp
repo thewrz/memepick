@@ -104,7 +104,7 @@ void handleInvocation(Picker &picker, const QStringList &arguments, const QStrin
 
 int main(int argc, char *argv[])
 {
-    // The category in front of every line lets one journal query follow a single subsystem.
+    // For runs with stderr attached; the journal carries the category in its own field instead.
     qSetMessagePattern(QStringLiteral("%{if-category}%{category}: %{endif}%{message}"));
     QApplication app(argc, argv);
     QCoreApplication::setOrganizationDomain(QStringLiteral("thewrz.github.io"));

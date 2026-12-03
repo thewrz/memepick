@@ -133,9 +133,11 @@ memepick logs when the overlay opens, closes, gains or loses keyboard focus, and
 paste. To watch it live, or to look back at what happened around a problem:
 
 ```bash
-journalctl --user -t memepick -f
-journalctl --user -t memepick --since "10 minutes ago" | grep -E 'memepick\.(overlay|paste)'
+journalctl --user QT_CATEGORY=memepick.overlay + QT_CATEGORY=memepick.paste -f
+journalctl --user QT_CATEGORY=memepick.overlay + QT_CATEGORY=memepick.paste --since "10 minutes ago"
 ```
+
+Filtering on the category keeps the video decoder's chatter out of the way.
 
 For key-by-key detail, start the service with `QT_LOGGING_RULES="memepick.*.debug=true"`.
 
