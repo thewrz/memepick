@@ -22,6 +22,7 @@ add_library(memepickcore STATIC
     src/mediaindex.cpp
     src/fuzzyrank.cpp
     src/clipboardpayload.cpp
+    src/emojidict.cpp
 )
 target_include_directories(memepickcore PUBLIC src)
 target_link_libraries(memepickcore PUBLIC Qt6::Gui KF6::CoreAddons)

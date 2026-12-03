@@ -12,7 +12,6 @@ class MediaModel : public QAbstractListModel
 {
     Q_OBJECT
     Q_PROPERTY(QString directory READ directory WRITE setDirectory NOTIFY directoryChanged)
-    Q_PROPERTY(QString query READ query WRITE setQuery NOTIFY queryChanged)
     Q_PROPERTY(int total READ total NOTIFY totalChanged)
 
 public:
@@ -31,7 +30,6 @@ public:
 
     QString directory() const;
     void setDirectory(const QString &directory);
-    QString query() const;
     void setQuery(const QString &query);
     /** Number of media files in the directory, before filtering. */
     int total() const;
@@ -43,7 +41,6 @@ public:
 
 Q_SIGNALS:
     void directoryChanged();
-    void queryChanged();
     void totalChanged();
 
 private:

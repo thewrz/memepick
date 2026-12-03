@@ -1,11 +1,13 @@
 # memepick
 
-A Discord-style picker for your own media folder on KDE Plasma (Wayland). Press a global shortcut,
-type a few letters, hit Enter: the pick is copied and pasted into whatever window you were in.
+A Discord-style picker for your own media folder and for emoji on KDE Plasma (Wayland). Press a
+global shortcut, type a few letters, hit Enter: the pick is copied and pasted into whatever window
+you were in. Tab switches between modes without losing what you typed.
 
 - Fuzzy filename search over a folder (recursive), newest first when the query is empty
 - Live thumbnail grid for stills, GIFs/animated WebP and videos; the hovered or selected tile plays in place
 - Stills go on the clipboard as image data; animations and videos as a file reference, so they stay animated
+- Emoji mode searches names and keywords from the dictionary Plasma's own emoji picker ships
 - Stays resident with thumbnails held in memory, so the overlay opens instantly
 
 ## Keys
@@ -14,6 +16,7 @@ type a few letters, hit Enter: the pick is copied and pasted into whatever windo
 |---|---|
 | `Meta+Shift+G` | Open (rebind in System Settings → Shortcuts → Memepick) |
 | type | Filter |
+| `Tab` / `Shift+Tab` | Next / previous mode (Memes, Emoji); the query carries over |
 | arrows | Move through the grid |
 | `Enter` | Paste the selection (the top hit unless you moved) |
 | `Shift+Enter` | Paste as a file instead of image data |
@@ -34,6 +37,12 @@ memepick --set-directory ~/Pictures/memes
 ```
 
 The folder can also be changed from the button in the overlay's footer.
+
+`memepick --mode emoji` opens straight into a mode, for binding a second shortcut.
+
+Emoji data is read from `/usr/share/plasma/emoji/<locale>.dict` (part of plasma-desktop). That
+format is private to Plasma; if a Plasma update changes it, emoji mode shows "No emoji dictionary
+found" rather than wrong data.
 
 ## How pasting works
 
