@@ -14,7 +14,10 @@ Item {
     property bool current: false
     property bool starred: false
 
-    readonly property url fileUrl: "file://" + path.split("/").map(encodeURIComponent).join("/")
+    /** What the tile plays while selected; a local file's own URL unless the model supplies one. */
+    property url playSource: "file://" + path.split("/").map(encodeURIComponent).join("/")
+    /** Off where every tile is a GIF and the badge would say nothing. */
+    property bool showBadge: true
     readonly property real corner: Kirigami.Units.cornerRadius * 1.5
 
     signal hovered
@@ -79,7 +82,7 @@ Item {
             active: tile.current && tile.kind === "animated"
             sourceComponent: AnimatedImage {
                 fillMode: Image.PreserveAspectCrop
-                source: tile.fileUrl
+                source: tile.playSource
             }
         }
 
@@ -87,14 +90,14 @@ Item {
             anchors.fill: parent
             active: tile.current && tile.kind === "video"
             source: active ? Qt.resolvedUrl("VideoPreview.qml") : ""
-            onLoaded: item.source = tile.fileUrl
+            onLoaded: item.source = tile.playSource
         }
 
         Rectangle {
             anchors.top: parent.top
             anchors.right: parent.right
             anchors.margins: Kirigami.Units.smallSpacing * 1.5
-            visible: tile.kind !== "still"
+            visible: tile.showBadge && tile.kind !== "still"
             width: badge.implicitWidth + Kirigami.Units.smallSpacing * 2
             height: badge.implicitHeight + Kirigami.Units.smallSpacing
             radius: height / 2

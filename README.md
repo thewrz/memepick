@@ -9,6 +9,7 @@ you were in. Tab switches between modes without losing what you typed.
 - Stills go on the clipboard as image data; animations and videos as a file reference, so they stay animated
 - A caption under every tile: the file's comment and tags (as edited in Dolphin) or its bare name; tags are searchable
 - Favorites: star anything from any mode and reach it from its own tab
+- GIF mode searches KLIPY online (needs your own API key) and pastes the GIF's link
 - Emoji mode searches names and keywords from the dictionary Plasma's own emoji picker ships
 - Stays resident with thumbnails held in memory, so the overlay opens instantly
 
@@ -18,7 +19,7 @@ you were in. Tab switches between modes without losing what you typed.
 |---|---|
 | `Meta+Shift+G` | Open (rebind in System Settings → Shortcuts → Memepick) |
 | type | Filter |
-| `Tab` / `Shift+Tab` | Next / previous mode (Memes, Emoji, Favorites); the query carries over |
+| `Tab` / `Shift+Tab` | Next / previous mode (Memes, GIFs, Emoji, Favorites); the query carries over |
 | `Ctrl+D` | Star or unstar the selection (or click the star on a tile) |
 | arrows | Move through the grid |
 | `Enter` | Paste the selection (the top hit unless you moved) |
@@ -41,7 +42,24 @@ memepick --set-directory ~/Pictures/memes
 
 The folder can also be changed from the button in the overlay's footer.
 
-`memepick --mode emoji` opens straight into a mode, for binding a second shortcut.
+`memepick --mode emoji` (or `local`, `gif`, `favorites`) opens straight into a mode, for binding a
+second shortcut.
+
+## GIF search
+
+GIF mode uses the [KLIPY](https://klipy.com) API. Create a key in their Partner Panel, then:
+
+```bash
+memepick --set-gif-key YOUR_KEY
+```
+
+The key is stored in `~/.local/state/memepickstaterc`, not in the settings file. A test key allows
+100 requests an hour; the picker only searches while GIF mode is showing and after typing pauses.
+
+A GIF is pasted as its direct link, not as a file. KLIPY's integration requirements forbid storing
+or re-hosting their media, and a link is also instant and has no upload size limit. Chat apps that
+unfurl image links (Discord, Slack, Telegram) show it inline; elsewhere it stays a link. The grid
+loads KLIPY's small preview renditions and only the selected tile animates.
 
 Emoji data is read from `/usr/share/plasma/emoji/<locale>.dict` (part of plasma-desktop). That
 format is private to Plasma; if a Plasma update changes it, emoji mode shows "No emoji dictionary

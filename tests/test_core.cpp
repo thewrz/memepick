@@ -2,6 +2,7 @@
 #include "emojidict.h"
 #include "favorites.h"
 #include "fuzzyrank.h"
+#include "klipy.h"
 #include "mediaindex.h"
 
 #include <KFileMetaData/UserMetaData>
@@ -216,6 +217,60 @@ private Q_SLOTS:
         QVERIFY(Favorites::fromJson(QByteArrayLiteral("[1,2]")).isEmpty());
         const QByteArray json = QByteArrayLiteral(R"({"favorites":[{"type":"emoji"},{"type":"emoji","id":"x","caption":"ok"}]})");
         QCOMPARE(Favorites::fromJson(json).size(), 1);
+    }
+
+    void klipyRequestsSearchOrTrending()
+    {
+        const QUrl search = Klipy::requestUrl(QStringLiteral("KEY"), QStringLiteral(" happy cat "), 2);
+        QCOMPARE(search.path(), QStringLiteral("/api/v1/KEY/gifs/search"));
+        QCOMPARE(search.query(QUrl::FullyEncoded), QStringLiteral("q=happy%20cat&page=2&per_page=24"));
+
+        const QUrl trending = Klipy::requestUrl(QStringLiteral("KEY"), QStringLiteral("  "), 1);
+        QCOMPARE(trending.path(), QStringLiteral("/api/v1/KEY/gifs/trending"));
+        QCOMPARE(trending.query(), QStringLiteral("page=1&per_page=24"));
+
+        QCOMPARE(Klipy::shareUrl(QStringLiteral("KEY"), QStringLiteral("hello-hi-662")).path(), QStringLiteral("/api/v1/KEY/gifs/share/hello-hi-662"));
+    }
+
+    void klipyResponseBecomesResults()
+    {
+        // The envelope and field names documented at docs.klipy.com/gifs-api/gifs-trending-api.
+        // moc misreads "//" inside a raw string as a comment, so the host is spliced in afterwards.
+        QByteArray json = QByteArrayLiteral(R"({"result":true,"data":{"data":[
+            {"id":8041071659142944,"slug":"hello-hi-662","title":"Hello","tags":["hi","wave"],"type":"gif","file":{
+                "hd":{"gif":{"url":"BASE/hd.gif","width":498,"height":498,"size":4001918},
+                      "webp":{"url":"BASE/hd.webp"}},
+                "sm":{"jpg":{"url":"BASE/sm.jpg"},"webp":{"url":"BASE/sm.webp"},
+                      "gif":{"url":"BASE/sm.gif"}}}},
+            {"slug":"only-medium","title":"","file":{"md":{"gif":{"url":"BASE/md.gif"},
+                      "jpg":{"url":"BASE/md.jpg"},"webp":{"url":"BASE/md.webp"}}}},
+            {"slug":"no-media","title":"Broken","file":{}}
+        ],"current_page":1,"per_page":24,"has_next":true}})");
+        json.replace("BASE", "https://static.klipy.com");
+
+        const Klipy::Page page = Klipy::parse(json);
+        QVERIFY(page.error.isEmpty());
+        QVERIFY(page.hasNext);
+        QCOMPARE(page.results.size(), 2);
+
+        const GifResult hello = page.results.at(0);
+        QCOMPARE(hello.slug, QStringLiteral("hello-hi-662"));
+        QCOMPARE(hello.still, QUrl(QStringLiteral("https://static.klipy.com/sm.jpg")));
+        QCOMPARE(hello.animated, QUrl(QStringLiteral("https://static.klipy.com/sm.webp")));
+        QCOMPARE(hello.link, QUrl(QStringLiteral("https://static.klipy.com/hd.gif")));
+        QCOMPARE(Klipy::caption(hello), QStringLiteral("Hello #hi #wave"));
+
+        const GifResult fallback = page.results.at(1);
+        QCOMPARE(fallback.link, QUrl(QStringLiteral("https://static.klipy.com/md.gif")));
+        QCOMPARE(fallback.still, QUrl(QStringLiteral("https://static.klipy.com/md.jpg")));
+        QCOMPARE(Klipy::caption(fallback), QStringLiteral("only-medium"));
+    }
+
+    void klipyErrorsAreReported()
+    {
+        const QByteArray refused = QByteArrayLiteral(R"({"result":false,"errors":{"message":["The provided API key is invalid."]}})");
+        QCOMPARE(Klipy::parse(refused).error, QStringLiteral("The provided API key is invalid."));
+        QVERIFY(!Klipy::parse(QByteArrayLiteral("<html>gateway timeout</html>")).error.isEmpty());
     }
 
     void emojiDictRoundTrips()

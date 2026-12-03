@@ -38,6 +38,9 @@ QString store(const QList<Favorite> &favorites)
 
 QString thumbnailUrl(const Favorite &favorite)
 {
+    if (favorite.type == QLatin1String("gif")) {
+        return favorite.preview;
+    }
     if (favorite.type != QLatin1String("media")) {
         return {};
     }
@@ -72,15 +75,16 @@ QVariant FavoritesModel::data(const QModelIndex &index, int role) const
     case CaptionRole:
         return favorite->caption;
     case KindRole:
-        return favorite->kind;
+        return isMedia ? favorite->kind : QStringLiteral("animated");
     case PathRole:
         return isMedia ? favorite->id : QString();
     case ThumbnailRole:
         return thumbnailUrl(*favorite);
     case GlyphRole:
         return favorite->type == QLatin1String("emoji") ? favorite->id : QString();
-    case PreviewRole:
-        return favorite->preview;
+    case PlayRole:
+        // A starred GIF keeps no small animation, so its tile plays the full one.
+        return favorite->link;
     default:
         return {};
     }
@@ -89,7 +93,7 @@ QVariant FavoritesModel::data(const QModelIndex &index, int role) const
 QHash<int, QByteArray> FavoritesModel::roleNames() const
 {
     return {{TypeRole, "type"},   {NameRole, "name"},           {CaptionRole, "caption"}, {KindRole, "kind"},
-            {PathRole, "path"},   {ThumbnailRole, "thumbnail"}, {GlyphRole, "glyph"},     {PreviewRole, "preview"}};
+            {PathRole, "path"},   {ThumbnailRole, "thumbnail"}, {GlyphRole, "glyph"},     {PlayRole, "play"}};
 }
 
 void FavoritesModel::setQuery(const QString &query)

@@ -10,6 +10,7 @@ Window {
     readonly property GridView grid: grids.children[grids.currentIndex]
     readonly property var modeLabels: ({
             "local": qsTr("Memes"),
+            "gif": qsTr("GIFs"),
             "emoji": qsTr("Emoji"),
             "favorites": qsTr("Favorites")
         })
@@ -113,7 +114,16 @@ Window {
                     Layout.fillWidth: true
                     background: null
                     font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.35
-                    placeholderText: picker.mode === "local" && mediaModel.total > 0 ? qsTr("Search %1 memes").arg(mediaModel.total) : qsTr("Search %1").arg(root.modeLabels[picker.mode].toLowerCase())
+                    placeholderText: {
+                        if (picker.mode === "gif") {
+                            // KLIPY's attribution rules ask for exactly this placeholder.
+                            return qsTr("Search KLIPY");
+                        }
+                        if (picker.mode === "local" && mediaModel.total > 0) {
+                            return qsTr("Search %1 memes").arg(mediaModel.total);
+                        }
+                        return qsTr("Search %1").arg(root.modeLabels[picker.mode].toLowerCase());
+                    }
                     onTextChanged: picker.query = text
 
                     Keys.onEscapePressed: picker.dismiss()
@@ -162,6 +172,7 @@ Window {
                 currentIndex: picker.modes.indexOf(picker.mode)
 
                 MediaGrid {}
+                GifGrid {}
                 EmojiGrid {}
                 FavoritesGrid {}
             }
@@ -188,7 +199,15 @@ Window {
 
                 QQC2.Label {
                     color: Kirigami.Theme.disabledTextColor
-                    text: picker.mode === "emoji" ? qsTr("⇥ mode   ↵ paste   ^D star   esc close") : qsTr("⇥ mode   ↵ paste   ⇧↵ as file   ^D star   esc close")
+                    text: {
+                        if (picker.mode === "gif") {
+                            return qsTr("⇥ mode   ↵ paste link   ^D star   esc close");
+                        }
+                        if (picker.mode === "emoji") {
+                            return qsTr("⇥ mode   ↵ paste   ^D star   esc close");
+                        }
+                        return qsTr("⇥ mode   ↵ paste   ⇧↵ as file   ^D star   esc close");
+                    }
                 }
 
                 QQC2.ToolButton {

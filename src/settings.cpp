@@ -41,3 +41,15 @@ void Settings::setRestoreToken(const QString &token)
     group.writeEntry("RestoreToken", token);
     group.sync();
 }
+
+QString Settings::gifKey()
+{
+    return KSharedConfig::openStateConfig()->group(QStringLiteral("Gif")).readEntry("KlipyKey", QString());
+}
+
+void Settings::setGifKey(const QString &key)
+{
+    KConfigGroup group = KSharedConfig::openStateConfig()->group(QStringLiteral("Gif"));
+    group.writeEntry("KlipyKey", key);
+    group.sync();
+}

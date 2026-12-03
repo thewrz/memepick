@@ -7,6 +7,7 @@
 
 class EmojiModel;
 class FavoritesModel;
+class GifModel;
 class MediaModel;
 class PortalPaste;
 class QMimeData;
@@ -25,7 +26,7 @@ class Picker : public QObject
     Q_PROPERTY(int favoritesRevision READ favoritesRevision NOTIFY favoritesChanged)
 
 public:
-    Picker(MediaModel *media, EmojiModel *emoji, FavoritesModel *favorites, QObject *parent = nullptr);
+    Picker(MediaModel *media, GifModel *gifs, EmojiModel *emoji, FavoritesModel *favorites, QObject *parent = nullptr);
 
     bool isOpen() const;
     QString directory() const;
@@ -33,7 +34,7 @@ public:
     /** The last problem worth telling the user about; empty when there is none. */
     QString notice() const;
 
-    /** Mode identifiers in Tab order: "local", "emoji", "favorites". */
+    /** Mode identifiers in Tab order: "local", "gif", "emoji", "favorites". */
     QStringList modes() const;
     QString mode() const;
     void setMode(const QString &mode);
@@ -49,6 +50,7 @@ public:
     /** Copies the active mode's item at @p row, closes the overlay and pastes into the window behind it. */
     Q_INVOKABLE void choose(int row, bool asFile);
     Q_INVOKABLE void browseForDirectory();
+    void setGifKey(const QString &key);
 
     int favoritesRevision() const;
     Q_INVOKABLE bool isFavorite(const QString &type, const QString &id) const;
@@ -72,6 +74,7 @@ private:
     std::optional<Favorite> favoriteAt(int row) const;
 
     MediaModel *m_model;
+    GifModel *m_gifs;
     EmojiModel *m_emoji;
     FavoritesModel *m_favorites;
     int m_favoritesRevision = 0;

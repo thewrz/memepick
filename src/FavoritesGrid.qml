@@ -33,6 +33,23 @@ GridView {
         }
 
         DelegateChoice {
+            roleValue: "gif"
+
+            MediaTile {
+                required property url play
+
+                width: grid.cellWidth
+                height: grid.cellHeight
+                current: GridView.isCurrentItem
+                starred: true
+                playSource: play
+                onHovered: grid.currentIndex = index
+                onChosen: picker.choose(index, false)
+                onStarToggled: picker.toggleFavorite(index)
+            }
+        }
+
+        DelegateChoice {
             roleValue: "emoji"
 
             EmojiTile {

@@ -1,6 +1,7 @@
 qt_add_executable(memepick
     emojimodel.cpp
     favoritesmodel.cpp
+    gifmodel.cpp
     main.cpp
     mediamodel.cpp
     picker.cpp
@@ -18,6 +19,7 @@ qt_add_qml_module(memepick
         EmojiGrid.qml
         EmojiTile.qml
         FavoritesGrid.qml
+        GifGrid.qml
         Main.qml
         MediaGrid.qml
         StarButton.qml
@@ -29,7 +31,7 @@ set_target_properties(memepick PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINAR
 target_compile_definitions(memepick PRIVATE MEMEPICK_VERSION="${PROJECT_VERSION}")
 target_link_libraries(memepick PRIVATE
     memepickcore
-    Qt6::Widgets Qt6::Quick Qt6::QuickControls2 Qt6::DBus Qt6::Concurrent
+    Qt6::Widgets Qt6::Quick Qt6::QuickControls2 Qt6::DBus Qt6::Concurrent Qt6::Network
     KF6::ConfigCore KF6::DBusAddons KF6::KIOGui
 )
 install(TARGETS memepick RUNTIME DESTINATION ${KDE_INSTALL_BINDIR})
