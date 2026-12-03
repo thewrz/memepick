@@ -1,6 +1,7 @@
 #include "mediamodel.h"
 
 #include "fuzzyrank.h"
+#include "logging.h"
 #include "mediaindex.h"
 #include "thumbnailcache.h"
 
@@ -9,10 +10,14 @@
 
 #include <algorithm>
 
+using namespace std::chrono_literals;
+
 namespace
 {
 /** Roughly what the thumbnail cache holds: the first dozens of screens of an unfiltered grid. */
 constexpr qsizetype warmCount = 400;
+/** How long the folders must be quiet before a change is acted on; a bulk rename or a sync is one change. */
+constexpr auto watchSettle = 750ms;
 
 bool sameFiles(const QList<MediaItem> &a, const QList<MediaItem> &b)
 {
@@ -25,7 +30,12 @@ bool sameFiles(const QList<MediaItem> &a, const QList<MediaItem> &b)
 MediaModel::MediaModel(ThumbnailCache *thumbnails, QObject *parent)
     : QAbstractListModel(parent)
     , m_thumbnails(thumbnails)
+    , m_watch(watchSettle)
 {
+    connect(&m_watch, &DirectoryWatch::changed, this, [this] {
+        qCInfo(lcIndex) << "the media folders changed on disk; rescanning";
+        refresh();
+    });
 }
 
 int MediaModel::rowCount(const QModelIndex &parent) const
@@ -71,6 +81,7 @@ void MediaModel::setDirectories(const QStringList &directories)
         return;
     }
     m_directories = directories;
+    m_watch.setDirectories(directories);
     refresh();
 }
 
@@ -95,9 +106,18 @@ std::optional<MediaItem> MediaModel::itemAt(int row) const
 
 void MediaModel::refresh()
 {
+    if (m_scanning) {
+        m_rescanWanted = true;
+        return;
+    }
+    m_scanning = true;
     const QStringList directories = m_directories;
     QtConcurrent::run(MediaIndex::scanDirectories, directories, m_all).then(this, [this, directories](const QList<MediaItem> &items) {
+        m_scanning = false;
         adopt(directories, items);
+        if (std::exchange(m_rescanWanted, false)) {
+            refresh();
+        }
     });
 }
 
@@ -107,6 +127,7 @@ void MediaModel::adopt(const QStringList &scannedDirectories, const QList<MediaI
     if (scannedDirectories != m_directories || sameFiles(items, m_all)) {
         return;
     }
+    qCInfo(lcIndex) << "index updated:" << m_all.size() << "->" << items.size() << "files";
     m_all = items;
     Q_EMIT totalChanged();
     applyQuery();

@@ -4,6 +4,15 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- Files renamed, added, removed or replaced in the media folders are picked up as it happens,
+  and their thumbnails made in the background. Until now the folders were only rescanned when
+  the overlay opened, so the first opening after a bulk rename showed the old names and then
+  waited on every new thumbnail.
+
 ## [1.0.1] - 2026-12-03
 
 ### Fixed

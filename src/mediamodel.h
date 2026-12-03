@@ -1,5 +1,6 @@
 #pragma once
 
+#include "directorywatch.h"
 #include "mediaitem.h"
 
 #include <QAbstractListModel>
@@ -36,7 +37,11 @@ public:
 
     std::optional<MediaItem> itemAt(int row) const;
 
-    /** Rescans the directories in the background; the model only resets if the contents changed. */
+    /**
+     * Rescans the directories in the background; the model only resets if the contents changed.
+     * Also runs by itself whenever something under the directories changes on disk. A call made
+     * while a scan is running is not lost: one more scan follows it.
+     */
     Q_INVOKABLE void refresh();
 
 Q_SIGNALS:
@@ -47,6 +52,10 @@ private:
     void applyQuery();
 
     ThumbnailCache *m_thumbnails;
+    DirectoryWatch m_watch;
+    bool m_scanning = false;
+    /** Something changed after the running scan started, so its result is already out of date. */
+    bool m_rescanWanted = false;
     QStringList m_directories;
     QString m_query;
     QList<MediaItem> m_all;

@@ -28,6 +28,7 @@ add_compile_options(-Wall -Wextra -Wpedantic)
 
 add_library(memepickcore STATIC
     src/mediaindex.cpp
+    src/directorywatch.cpp
     src/fuzzyrank.cpp
     src/clipboardpayload.cpp
     src/emojidict.cpp

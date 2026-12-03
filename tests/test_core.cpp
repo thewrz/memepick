@@ -1,4 +1,5 @@
 #include "clipboardpayload.h"
+#include "directorywatch.h"
 #include "emojidict.h"
 #include "favorites.h"
 #include "fuzzyrank.h"
@@ -12,9 +13,12 @@
 #include <QFile>
 #include <QImage>
 #include <QMimeData>
+#include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QUrl>
+
+using namespace std::chrono_literals;
 
 namespace
 {
@@ -54,6 +58,10 @@ QByteArray dictOf(const QList<Emoji> &emojis)
     }
     return qCompress(payload);
 }
+
+/** Short, so the suite stays fast; the service waits longer. */
+constexpr auto watchSettle = 50ms;
+constexpr auto watchPatience = 3s;
 
 void touch(const QString &path)
 {
@@ -199,6 +207,73 @@ private Q_SLOTS:
         QBENCHMARK {
             QCOMPARE(MediaIndex::scanDirectory(dir.path(), first).size(), 5000);
         }
+    }
+
+    void renamingAFileIsNoticed()
+    {
+        QTemporaryDir dir;
+        touch(dir.filePath(QStringLiteral("before.png")));
+        DirectoryWatch watch(watchSettle);
+        watch.setDirectories({dir.path()});
+        QSignalSpy changed(&watch, &DirectoryWatch::changed);
+
+        QVERIFY(QFile::rename(dir.filePath(QStringLiteral("before.png")), dir.filePath(QStringLiteral("after.png"))));
+        QVERIFY(changed.wait(watchPatience));
+    }
+
+    void rewritingAFileInPlaceIsNoticed()
+    {
+        QTemporaryDir dir;
+        touch(dir.filePath(QStringLiteral("meme.png")));
+        DirectoryWatch watch(watchSettle);
+        watch.setDirectories({dir.path()});
+        QSignalSpy changed(&watch, &DirectoryWatch::changed);
+
+        touch(dir.filePath(QStringLiteral("meme.png")));
+        QVERIFY(changed.wait(watchPatience));
+    }
+
+    void aFileAddedToAFolderMadeLaterIsNoticed()
+    {
+        QTemporaryDir dir;
+        DirectoryWatch watch(watchSettle);
+        watch.setDirectories({dir.path()});
+        QSignalSpy changed(&watch, &DirectoryWatch::changed);
+
+        QVERIFY(QDir(dir.path()).mkdir(QStringLiteral("reactions")));
+        QVERIFY(changed.wait(watchPatience));
+        touch(dir.filePath(QStringLiteral("reactions/new.png")));
+        QVERIFY(changed.wait(watchPatience));
+    }
+
+    void aBurstOfChangesIsReportedOnce()
+    {
+        QTemporaryDir dir;
+        DirectoryWatch watch(watchSettle);
+        watch.setDirectories({dir.path()});
+        QSignalSpy changed(&watch, &DirectoryWatch::changed);
+
+        for (int i = 0; i < 50; ++i) {
+            touch(dir.filePath(QStringLiteral("meme_%1.png").arg(i)));
+        }
+        QVERIFY(changed.wait(watchPatience));
+        QTest::qWait(3 * watchSettle);
+        QCOMPARE(changed.size(), 1);
+    }
+
+    void aFolderNoLongerListedIsNotWatched()
+    {
+        QTemporaryDir kept;
+        QTemporaryDir dropped;
+        DirectoryWatch watch(watchSettle);
+        watch.setDirectories({kept.path(), dropped.path()});
+        watch.setDirectories({kept.path()});
+        QSignalSpy changed(&watch, &DirectoryWatch::changed);
+
+        touch(dropped.filePath(QStringLiteral("ignored.png")));
+        QVERIFY(!changed.wait(3 * watchSettle));
+        touch(kept.filePath(QStringLiteral("seen.png")));
+        QVERIFY(changed.wait(watchPatience));
     }
 
     void togglingAFavoriteAddsItFirstThenRemovesIt()
