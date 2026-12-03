@@ -3,9 +3,11 @@
 #include "mediaitem.h"
 
 #include <QCache>
+#include <QHash>
 #include <QImage>
 #include <QMutex>
 #include <QObject>
+#include <QSet>
 
 #include <functional>
 #include <optional>
@@ -27,13 +29,24 @@ public:
     static QString keyFor(const MediaItem &item);
 
     std::optional<QImage> find(const QString &key) const;
+    /** Starts loading every key that is neither cached nor already on its way. */
+    void warm(const QStringList &keys);
     /**
-     * Loads thumbnails for every key not cached yet. @p finished always runs exactly once, after
-     * every thumbnail that could be made is in the cache.
+     * Runs @p done exactly once, as soon as @p key has been loaded or has failed; find() tells
+     * which. A key that is already being loaded is waited for, not loaded twice.
      */
-    void load(const QStringList &keys, const std::function<void()> &finished = {});
+    void request(const QString &key, const std::function<void()> &done);
 
 private:
+    void startJob(const QStringList &keys);
+    void store(const QString &key, const QImage &image);
+    /** For files KIO's thumbnailers reject, typically images whose extension lies about their format. */
+    void decodeOurselves(const QString &key, const QSize &box);
+    void settle(const QString &key);
+
+    /** Keys being loaded, each with the callbacks waiting on it. */
+    QHash<QString, QList<std::function<void()>>> m_pending;
+    QSet<QString> m_decoding;
     mutable QMutex m_mutex;
     QCache<QString, QImage> m_images{96 * 1024};
 };

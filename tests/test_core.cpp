@@ -172,6 +172,18 @@ private Q_SLOTS:
         QVERIFY(!mime->hasUrls());
     }
 
+    void stillWithLyingExtensionIsStillImageData()
+    {
+        QTemporaryDir dir;
+        const QString path = dir.filePath(QStringLiteral("actually_png.jpg"));
+        QImage image(4, 4, QImage::Format_RGB32);
+        image.fill(Qt::blue);
+        QVERIFY(image.save(path, "PNG"));
+
+        const auto mime = ClipboardPayload::build({path, QStringLiteral("actually_png"), MediaKind::Still, {}}, ClipboardPayload::Form::Auto);
+        QVERIFY(mime->hasImage());
+    }
+
     void animatedVideoAndForcedFileBecomeFileReference()
     {
         const QUrl expected = QUrl::fromLocalFile(QStringLiteral("/memes/a.png"));

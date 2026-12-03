@@ -20,7 +20,7 @@ public:
         // The cache loads on the GUI thread; this constructor runs on the image loader thread.
         // Qt keeps the response alive until finished() is emitted, so capturing `this` is safe.
         QMetaObject::invokeMethod(cache, [this, cache, key] {
-            cache->load({key}, [this, cache, key] {
+            cache->request(key, [this, cache, key] {
                 m_image = cache->find(key).value_or(QImage());
                 Q_EMIT finished();
             });

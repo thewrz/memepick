@@ -125,7 +125,7 @@ void MediaModel::adopt(const QString &scannedDirectory, const QList<MediaItem> &
     for (const MediaItem &item : items) {
         keys.append(ThumbnailCache::keyFor(item));
     }
-    m_thumbnails->load(keys);
+    m_thumbnails->warm(keys);
 }
 
 void MediaModel::applyQuery()
