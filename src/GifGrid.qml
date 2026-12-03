@@ -77,6 +77,12 @@ GridView {
             }
             return qsTr("No GIF matches “%1”").arg(picker.query);
         }
-        explanation: gifModel.configured ? gifModel.error : qsTr("Run: memepick --set-gif-key <your key>")
+        explanation: gifModel.configured ? gifModel.error : qsTr("Create a free key at klipy.com, then paste it into the settings.")
+        helpfulAction: Kirigami.Action {
+            enabled: !gifModel.configured
+            icon.name: "configure"
+            text: qsTr("Open settings…")
+            onTriggered: picker.openSettings()
+        }
     }
 }

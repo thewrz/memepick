@@ -17,7 +17,9 @@ class Picker : public QObject
 {
     Q_OBJECT
     Q_PROPERTY(bool open READ isOpen NOTIFY openChanged)
-    Q_PROPERTY(QString directory READ directory WRITE setDirectory NOTIFY directoryChanged)
+    Q_PROPERTY(QStringList directories READ directories WRITE setDirectories NOTIFY directoriesChanged)
+    Q_PROPERTY(bool gifKeySet READ isGifKeySet NOTIFY gifKeyChanged)
+    Q_PROPERTY(QString configFile READ configFile CONSTANT)
     Q_PROPERTY(QString notice READ notice NOTIFY noticeChanged)
     Q_PROPERTY(QStringList modes READ modes CONSTANT)
     Q_PROPERTY(QString mode READ mode WRITE setMode NOTIFY modeChanged)
@@ -29,8 +31,13 @@ public:
     Picker(MediaModel *media, GifModel *gifs, EmojiModel *emoji, FavoritesModel *favorites, QObject *parent = nullptr);
 
     bool isOpen() const;
-    QString directory() const;
-    void setDirectory(const QString &directory);
+    QStringList directories() const;
+    void setDirectories(const QStringList &directories);
+    /** Adds a folder (a local path or file URL) to pick from; one already listed is left alone. */
+    Q_INVOKABLE void addDirectory(const QString &directory);
+    Q_INVOKABLE void removeDirectory(const QString &directory);
+    bool isGifKeySet() const;
+    QString configFile() const;
     /** The last problem worth telling the user about; empty when there is none. */
     QString notice() const;
 
@@ -49,8 +56,11 @@ public:
     Q_INVOKABLE void dismiss();
     /** Copies the active mode's item at @p row, closes the overlay and pastes into the window behind it. */
     Q_INVOKABLE void choose(int row, bool asFile);
-    Q_INVOKABLE void browseForDirectory();
-    void setGifKey(const QString &key);
+    Q_INVOKABLE void setGifKey(const QString &key);
+    /** Closes the overlay and asks for the settings window. */
+    Q_INVOKABLE void openSettings();
+    /** Opens the desktop's own shortcut settings, where the global shortcut is changed. */
+    Q_INVOKABLE void openShortcutSettings();
 
     int favoritesRevision() const;
     Q_INVOKABLE bool isFavorite(const QString &type, const QString &id) const;
@@ -59,7 +69,9 @@ public:
 
 Q_SIGNALS:
     void openChanged();
-    void directoryChanged();
+    void directoriesChanged();
+    void gifKeyChanged();
+    void settingsRequested();
     void noticeChanged();
     void modeChanged();
     void queryChanged();

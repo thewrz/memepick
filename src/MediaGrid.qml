@@ -51,7 +51,13 @@ GridView {
         width: parent.width - Kirigami.Units.gridUnit * 4
         visible: grid.count === 0
         icon.name: mediaModel.total === 0 ? "folder-pictures" : "search"
-        text: mediaModel.total === 0 ? qsTr("No images or videos in this folder") : qsTr("Nothing matches “%1”").arg(picker.query)
-        explanation: mediaModel.total === 0 ? picker.directory : ""
+        text: mediaModel.total === 0 ? qsTr("No images or videos to pick from") : qsTr("Nothing matches “%1”").arg(picker.query)
+        explanation: mediaModel.total === 0 ? (picker.directories.length > 0 ? picker.directories.join("\n") : qsTr("No folder has been chosen yet.")) : ""
+        helpfulAction: Kirigami.Action {
+            enabled: mediaModel.total === 0
+            icon.name: "configure"
+            text: qsTr("Choose folders…")
+            onTriggered: picker.openSettings()
+        }
     }
 }

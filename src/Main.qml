@@ -211,13 +211,13 @@ Window {
                 }
 
                 QQC2.ToolButton {
-                    icon.name: "document-open-folder"
+                    icon.name: "configure"
                     display: QQC2.AbstractButton.IconOnly
-                    text: qsTr("Choose folder…")
+                    text: qsTr("Settings…")
                     focusPolicy: Qt.NoFocus
-                    onClicked: picker.browseForDirectory()
+                    onClicked: picker.openSettings()
 
-                    QQC2.ToolTip.text: qsTr("Choose folder (now: %1)").arg(picker.directory)
+                    QQC2.ToolTip.text: text
                     QQC2.ToolTip.visible: hovered
                     QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
                 }

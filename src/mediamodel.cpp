@@ -60,18 +60,17 @@ QHash<int, QByteArray> MediaModel::roleNames() const
     return {{PathRole, "path"}, {NameRole, "name"}, {CaptionRole, "caption"}, {KindRole, "kind"}, {ThumbnailRole, "thumbnail"}};
 }
 
-QString MediaModel::directory() const
+QStringList MediaModel::directories() const
 {
-    return m_directory;
+    return m_directories;
 }
 
-void MediaModel::setDirectory(const QString &directory)
+void MediaModel::setDirectories(const QStringList &directories)
 {
-    if (directory == m_directory) {
+    if (directories == m_directories) {
         return;
     }
-    m_directory = directory;
-    Q_EMIT directoryChanged();
+    m_directories = directories;
     refresh();
 }
 
@@ -96,16 +95,16 @@ std::optional<MediaItem> MediaModel::itemAt(int row) const
 
 void MediaModel::refresh()
 {
-    const QString directory = m_directory;
-    QtConcurrent::run(MediaIndex::scanDirectory, directory, m_all).then(this, [this, directory](const QList<MediaItem> &items) {
-        adopt(directory, items);
+    const QStringList directories = m_directories;
+    QtConcurrent::run(MediaIndex::scanDirectories, directories, m_all).then(this, [this, directories](const QList<MediaItem> &items) {
+        adopt(directories, items);
     });
 }
 
-void MediaModel::adopt(const QString &scannedDirectory, const QList<MediaItem> &items)
+void MediaModel::adopt(const QStringList &scannedDirectories, const QList<MediaItem> &items)
 {
-    // A scan that finishes after the directory changed again describes the wrong folder.
-    if (scannedDirectory != m_directory || sameFiles(items, m_all)) {
+    // A scan that finishes after the directories changed again describes the wrong folders.
+    if (scannedDirectories != m_directories || sameFiles(items, m_all)) {
         return;
     }
     m_all = items;

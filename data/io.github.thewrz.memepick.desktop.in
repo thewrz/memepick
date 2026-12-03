@@ -9,3 +9,9 @@ Categories=Qt;KDE;Utility;
 DBusActivatable=true
 StartupNotify=false
 X-KDE-Shortcuts=Meta+Shift+G
+Actions=Settings;
+
+[Desktop Action Settings]
+Name=Settings
+Icon=configure
+Exec=@KDE_INSTALL_FULL_BINDIR@/memepick --settings

@@ -10,11 +10,13 @@
 #include "settings.h"
 
 #include <QClipboard>
-#include <QFileDialog>
+#include <QDir>
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QMimeData>
+#include <QProcess>
 #include <QTimer>
+#include <QUrl>
 
 using namespace std::chrono_literals;
 
@@ -40,7 +42,7 @@ Picker::Picker(MediaModel *media, GifModel *gifs, EmojiModel *emoji, FavoritesMo
     , m_mode(localMode)
     , m_paste(new PortalPaste(Settings::restoreToken(), this))
 {
-    m_model->setDirectory(Settings::directory());
+    m_model->setDirectories(Settings::directories());
     connect(m_paste, &PortalPaste::restoreTokenChanged, this, &Settings::setRestoreToken);
     connect(m_paste, &PortalPaste::failed, this, [this](const QString &reason) {
         setNotice(tr("Copied, but not pasted: %1").arg(reason));
@@ -60,19 +62,59 @@ bool Picker::isOpen() const
     return m_open;
 }
 
-QString Picker::directory() const
+QStringList Picker::directories() const
 {
-    return m_model->directory();
+    return m_model->directories();
 }
 
-void Picker::setDirectory(const QString &directory)
+void Picker::setDirectories(const QStringList &directories)
 {
-    if (directory == m_model->directory()) {
+    if (directories == m_model->directories()) {
         return;
     }
-    Settings::setDirectory(directory);
-    m_model->setDirectory(directory);
-    Q_EMIT directoryChanged();
+    Settings::setDirectories(directories);
+    m_model->setDirectories(directories);
+    Q_EMIT directoriesChanged();
+}
+
+void Picker::addDirectory(const QString &directory)
+{
+    // The folder dialog hands over a file URL; the command line a plain path.
+    const QUrl url(directory);
+    const QString path = QDir::cleanPath(url.isLocalFile() ? url.toLocalFile() : directory);
+    if (!path.isEmpty() && !directories().contains(path)) {
+        setDirectories(directories() + QStringList{path});
+    }
+}
+
+void Picker::removeDirectory(const QString &directory)
+{
+    QStringList remaining = directories();
+    remaining.removeAll(directory);
+    setDirectories(remaining);
+}
+
+bool Picker::isGifKeySet() const
+{
+    return m_gifs->isConfigured();
+}
+
+QString Picker::configFile() const
+{
+    return Settings::configFilePath();
+}
+
+void Picker::openSettings()
+{
+    setOpen(false);
+    Q_EMIT settingsRequested();
+}
+
+void Picker::openShortcutSettings()
+{
+    if (!QProcess::startDetached(QStringLiteral("kcmshell6"), {QStringLiteral("kcm_keys")})) {
+        setNotice(tr("Could not open the shortcut settings; look for Memepick under Shortcuts in System Settings"));
+    }
 }
 
 QString Picker::notice() const
@@ -187,8 +229,9 @@ void Picker::chooseFavorite(const Favorite &favorite, bool asFile)
 
 void Picker::setGifKey(const QString &key)
 {
-    Settings::setGifKey(key);
-    m_gifs->setKey(key);
+    Settings::setGifKey(key.trimmed());
+    m_gifs->setKey(key.trimmed());
+    Q_EMIT gifKeyChanged();
 }
 
 int Picker::favoritesRevision() const
@@ -215,21 +258,6 @@ void Picker::copyAndPaste(QMimeData *contents)
     QGuiApplication::clipboard()->setMimeData(contents);
     setOpen(false);
     QTimer::singleShot(focusReturnDelay, m_paste, &PortalPaste::paste);
-}
-
-void Picker::browseForDirectory()
-{
-    // The overlay sits above normal windows, so it has to step aside for the dialog.
-    setOpen(false);
-    auto *dialog = new QFileDialog(nullptr, tr("Choose the folder to pick from"), directory());
-    dialog->setAttribute(Qt::WA_DeleteOnClose);
-    dialog->setFileMode(QFileDialog::Directory);
-    dialog->setOption(QFileDialog::ShowDirsOnly);
-    connect(dialog, &QFileDialog::fileSelected, this, &Picker::setDirectory);
-    connect(dialog, &QFileDialog::finished, this, [this] {
-        show();
-    });
-    dialog->open();
 }
 
 void Picker::setOpen(bool open)

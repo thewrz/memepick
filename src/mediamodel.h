@@ -7,11 +7,10 @@
 
 class ThumbnailCache;
 
-/** The media under one directory, filtered and ordered by a fuzzy query. */
+/** The media under the chosen directories, filtered and ordered by a fuzzy query. */
 class MediaModel : public QAbstractListModel
 {
     Q_OBJECT
-    Q_PROPERTY(QString directory READ directory WRITE setDirectory NOTIFY directoryChanged)
     Q_PROPERTY(int total READ total NOTIFY totalChanged)
 
 public:
@@ -29,27 +28,26 @@ public:
     QVariant data(const QModelIndex &index, int role) const override;
     QHash<int, QByteArray> roleNames() const override;
 
-    QString directory() const;
-    void setDirectory(const QString &directory);
+    QStringList directories() const;
+    void setDirectories(const QStringList &directories);
     void setQuery(const QString &query);
-    /** Number of media files in the directory, before filtering. */
+    /** Number of media files in the directories, before filtering. */
     int total() const;
 
     std::optional<MediaItem> itemAt(int row) const;
 
-    /** Rescans the directory in the background; the model only resets if the contents changed. */
+    /** Rescans the directories in the background; the model only resets if the contents changed. */
     Q_INVOKABLE void refresh();
 
 Q_SIGNALS:
-    void directoryChanged();
     void totalChanged();
 
 private:
-    void adopt(const QString &scannedDirectory, const QList<MediaItem> &items);
+    void adopt(const QStringList &scannedDirectories, const QList<MediaItem> &items);
     void applyQuery();
 
     ThumbnailCache *m_thumbnails;
-    QString m_directory;
+    QStringList m_directories;
     QString m_query;
     QList<MediaItem> m_all;
     QList<MediaItem> m_visible;
