@@ -5,6 +5,8 @@
 #include <QHash>
 #include <QImageReader>
 
+#include <KFileMetaData/UserMetaData>
+
 #include <algorithm>
 
 namespace
@@ -45,8 +47,13 @@ std::optional<MediaKind> MediaIndex::kindForFileName(const QString &fileName)
     return found == kinds.constEnd() ? std::nullopt : std::optional<MediaKind>(*found);
 }
 
-QList<MediaItem> MediaIndex::scanDirectory(const QString &root)
+QList<MediaItem> MediaIndex::scanDirectory(const QString &root, const QList<MediaItem> &previous)
 {
+    QHash<QString, const MediaItem *> known;
+    for (const MediaItem &item : previous) {
+        known.insert(item.path, &item);
+    }
+
     QList<MediaItem> items;
     const QDir rootDir(root);
     // QDir::Hidden is left out on purpose: dot-files and dot-directories are never descended into.
@@ -57,10 +64,33 @@ QList<MediaItem> MediaIndex::scanDirectory(const QString &root)
         if (!kind) {
             continue;
         }
-        items.append({info.filePath(), nameRelativeTo(rootDir, info), refineKind(*kind, info), info.lastModified()});
+        const MediaItem *before = known.value(info.filePath());
+        const bool unchanged = before && before->modified == info.lastModified();
+        // Attributes are re-read every time: editing a tag does not touch the modification time.
+        const KFileMetaData::UserMetaData attributes(info.filePath());
+        items.append({info.filePath(),
+                      nameRelativeTo(rootDir, info),
+                      unchanged ? before->kind : refineKind(*kind, info),
+                      info.lastModified(),
+                      attributes.userComment(),
+                      attributes.tags()});
     }
     std::ranges::sort(items, [](const MediaItem &a, const MediaItem &b) {
         return a.modified > b.modified;
     });
     return items;
+}
+
+QString MediaIndex::caption(const MediaItem &item)
+{
+    QStringList parts{item.comment.isEmpty() ? QFileInfo(item.path).completeBaseName() : item.comment};
+    for (const QString &tag : item.tags) {
+        parts.append(QLatin1Char('#') + tag);
+    }
+    return parts.join(QLatin1Char(' '));
+}
+
+QString MediaIndex::searchText(const MediaItem &item)
+{
+    return QStringList{item.name, item.tags.join(QLatin1Char(' ')), item.comment}.join(QLatin1Char(' ')).trimmed();
 }

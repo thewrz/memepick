@@ -3,6 +3,8 @@
 #include "fuzzyrank.h"
 #include "mediaindex.h"
 
+#include <KFileMetaData/UserMetaData>
+
 #include <QDataStream>
 #include <QFile>
 #include <QImage>
@@ -15,7 +17,7 @@ namespace
 {
 MediaItem item(const QString &name, MediaKind kind = MediaKind::Still)
 {
-    return MediaItem{QStringLiteral("/memes/") + name + QStringLiteral(".png"), name, kind, {}};
+    return MediaItem{QStringLiteral("/memes/") + name + QStringLiteral(".png"), name, kind, {}, {}, {}};
 }
 
 QStringList names(const QList<MediaItem> &items)
@@ -92,6 +94,47 @@ private Q_SLOTS:
         QVERIFY(MediaIndex::scanDirectory(QStringLiteral("/nonexistent/memepick")).isEmpty());
     }
 
+    void captionPrefersCommentAndAppendsHashtags()
+    {
+        MediaItem plain = item(QStringLiteral("cats/evil_cat_sink"));
+        QCOMPARE(MediaIndex::caption(plain), QStringLiteral("evil_cat_sink"));
+
+        MediaItem described = plain;
+        described.comment = QStringLiteral("cat plotting in the sink");
+        described.tags = {QStringLiteral("cat"), QStringLiteral("evil")};
+        QCOMPARE(MediaIndex::caption(described), QStringLiteral("cat plotting in the sink #cat #evil"));
+    }
+
+    void tagsAndCommentAreSearchable()
+    {
+        MediaItem tagged = item(QStringLiteral("IMG_0042"));
+        tagged.tags = {QStringLiteral("reaction")};
+        tagged.comment = QStringLiteral("surprised pikachu");
+        const QList<MediaItem> items{item(QStringLiteral("other")), tagged};
+        const auto rank = [&items](const QString &query) {
+            return names(FuzzyRank::rank(items, query, MediaIndex::searchText));
+        };
+        QCOMPARE(rank(QStringLiteral("reaction")), QStringList{QStringLiteral("IMG_0042")});
+        QCOMPARE(rank(QStringLiteral("pikachu")), QStringList{QStringLiteral("IMG_0042")});
+    }
+
+    void scanReadsTagsAndCommentFromExtendedAttributes()
+    {
+        QTemporaryDir dir;
+        const QString path = dir.filePath(QStringLiteral("a.png"));
+        touch(path);
+        KFileMetaData::UserMetaData attributes(path);
+        if (attributes.setTags({QStringLiteral("reaction")}) != KFileMetaData::UserMetaData::NoError) {
+            QSKIP("The temporary directory's filesystem does not support user extended attributes");
+        }
+        attributes.setUserComment(QStringLiteral("hello"));
+
+        const QList<MediaItem> items = MediaIndex::scanDirectory(dir.path());
+        QCOMPARE(items.size(), 1);
+        QCOMPARE(items.constFirst().tags, QStringList{QStringLiteral("reaction")});
+        QCOMPARE(items.constFirst().comment, QStringLiteral("hello"));
+    }
+
     void emptyQueryKeepsOrder()
     {
         const QList<MediaItem> items{item(QStringLiteral("b")), item(QStringLiteral("a"))};
@@ -115,6 +158,30 @@ private Q_SLOTS:
     {
         const QList<MediaItem> items{item(QStringLiteral("evil_cat_sink")), item(QStringLiteral("epic_cat"))};
         QCOMPARE(names(rankByName(items, QStringLiteral("sink cat"))), QStringList{QStringLiteral("evil_cat_sink")});
+    }
+
+    void benchmarkRankingTwentyThousandItems()
+    {
+        QList<MediaItem> items;
+        for (int i = 0; i < 20000; ++i) {
+            items.append(item(QStringLiteral("folder%1/reaction_meme_number_%2").arg(i % 40).arg(i)));
+        }
+        QBENCHMARK {
+            QVERIFY(!FuzzyRank::rank(items, QStringLiteral("react 19"), MediaIndex::searchText).isEmpty());
+        }
+    }
+
+    void benchmarkRescanningFiveThousandFiles()
+    {
+        QTemporaryDir dir;
+        for (int i = 0; i < 5000; ++i) {
+            touch(dir.filePath(QStringLiteral("meme_%1.webp").arg(i)));
+        }
+        const QList<MediaItem> first = MediaIndex::scanDirectory(dir.path());
+        QCOMPARE(first.size(), 5000);
+        QBENCHMARK {
+            QCOMPARE(MediaIndex::scanDirectory(dir.path(), first).size(), 5000);
+        }
     }
 
     void emojiDictRoundTrips()
@@ -167,7 +234,7 @@ private Q_SLOTS:
         image.fill(Qt::red);
         QVERIFY(image.save(path));
 
-        const auto mime = ClipboardPayload::build({path, QStringLiteral("red"), MediaKind::Still, {}}, ClipboardPayload::Form::Auto);
+        const auto mime = ClipboardPayload::build({path, QStringLiteral("red"), MediaKind::Still, {}, {}, {}}, ClipboardPayload::Form::Auto);
         QVERIFY(mime->hasImage());
         QVERIFY(!mime->hasUrls());
     }
@@ -180,7 +247,7 @@ private Q_SLOTS:
         image.fill(Qt::blue);
         QVERIFY(image.save(path, "PNG"));
 
-        const auto mime = ClipboardPayload::build({path, QStringLiteral("actually_png"), MediaKind::Still, {}}, ClipboardPayload::Form::Auto);
+        const auto mime = ClipboardPayload::build({path, QStringLiteral("actually_png"), MediaKind::Still, {}, {}, {}}, ClipboardPayload::Form::Auto);
         QVERIFY(mime->hasImage());
     }
 

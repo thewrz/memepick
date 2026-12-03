@@ -9,8 +9,10 @@ GridView {
 
     clip: true
     cellWidth: Math.floor(width / columns)
-    cellHeight: Math.round(cellWidth * 0.78)
+    cellHeight: Math.round(cellWidth * 0.78) + captionMetrics.height + Kirigami.Units.smallSpacing
     cacheBuffer: cellHeight * 2
+    // Scrolling a large folder recycles tiles instead of building new ones.
+    reuseItems: true
     boundsBehavior: Flickable.StopAtBounds
     highlightMoveDuration: 0
     model: mediaModel
@@ -20,6 +22,12 @@ GridView {
         current: GridView.isCurrentItem
         onHovered: grid.currentIndex = index
         onChosen: asFile => picker.choose(index, asFile)
+    }
+
+    FontMetrics {
+        id: captionMetrics
+
+        font: Kirigami.Theme.smallFont
     }
 
     Connections {

@@ -13,9 +13,11 @@ qt_add_qml_module(memepick
     # Import scanning only matters for static Qt; here it just warns about Kirigami's plugin targets.
     NO_IMPORT_SCAN
     QML_FILES
+        Caption.qml
         EmojiGrid.qml
         Main.qml
         MediaGrid.qml
+        VideoPreview.qml
         MediaTile.qml
 )
 # The QML module claims ${CMAKE_CURRENT_BINARY_DIR}/memepick as a directory, so the binary lives elsewhere.
