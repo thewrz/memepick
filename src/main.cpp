@@ -45,7 +45,10 @@ int main(int argc, char *argv[])
     QCoreApplication::setApplicationName(QStringLiteral("memepick"));
     QCoreApplication::setApplicationVersion(QStringLiteral(MEMEPICK_VERSION));
     QGuiApplication::setDesktopFileName(QStringLiteral("io.github.thewrz.memepick"));
+    // This is a resident service: neither a hidden window nor a finished KIO job (KJob holds a
+    // QEventLoopLocker) may end it.
     QGuiApplication::setQuitOnLastWindowClosed(false);
+    QCoreApplication::setQuitLockEnabled(false);
     if (QQuickStyle::name().isEmpty()) {
         QQuickStyle::setStyle(QStringLiteral("org.kde.desktop"));
     }
