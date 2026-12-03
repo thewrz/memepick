@@ -1,59 +1,105 @@
 # memepick
 
-A Discord-style picker for your own media folder and for emoji on KDE Plasma (Wayland). Press a
-global shortcut, type a few letters, hit Enter: the pick is copied and pasted into whatever window
-you were in. Tab switches between modes without losing what you typed.
+[![CI](https://github.com/thewrz/memepick/actions/workflows/ci.yml/badge.svg)](https://github.com/thewrz/memepick/actions/workflows/ci.yml)
 
-- Fuzzy filename search over a folder (recursive), newest first when the query is empty
-- Live thumbnail grid for stills, GIFs/animated WebP and videos; the hovered or selected tile plays in place
-- Stills go on the clipboard as image data; animations and videos as a file reference, so they stay animated
-- A caption under every tile: the file's comment and tags (as edited in Dolphin) or its bare name; tags are searchable
-- Favorites: star anything from any mode and reach it from its own tab
-- GIF mode searches KLIPY online (needs your own API key) and pastes the GIF's link
-- Emoji mode searches names and keywords from the dictionary Plasma's own emoji picker ships
-- Stays resident with thumbnails held in memory, so the overlay opens instantly
+A keyboard-driven picker for KDE Plasma on Wayland, in the spirit of Discord's GIF picker but for
+everything and everywhere: your own meme folders, online GIF search, emoji and favorites. Press a
+global shortcut, type a few letters, hit Enter, and the pick is pasted into whatever window you were
+in.
+
+![Searching a folder of memes](docs/screenshot-memes.png)
+
+![Emoji search](docs/screenshot-emoji.png)
+
+## Features
+
+- **Memes**: fuzzy search over one or more local folders (recursive). Stills, GIFs, animated WebP
+  and videos get thumbnails; the hovered or selected tile plays in place.
+- **GIFs**: online search through [KLIPY](https://klipy.com) with your own free API key.
+- **Emoji**: search by name and keyword, using the dictionary Plasma's own emoji picker ships.
+- **Favorites**: star anything from any mode and reach it from its own tab.
+- **Captions** under every tile: the file's comment and tags (as edited in Dolphin) or its bare
+  name. Tags are searchable.
+- **Fast**: stays resident with thumbnails held in memory, so the overlay opens instantly.
 
 ## Keys
 
 | Key | Action |
 |---|---|
-| `Meta+Shift+G` | Open (rebind in System Settings → Shortcuts → Memepick) |
+| `Meta+Shift+G` | Open (change it in the settings window or System Settings → Shortcuts) |
 | type | Filter |
 | `Tab` / `Shift+Tab` | Next / previous mode (Memes, GIFs, Emoji, Favorites); the query carries over |
-| `Ctrl+D` | Star or unstar the selection (or click the star on a tile) |
 | arrows | Move through the grid |
 | `Enter` | Paste the selection (the top hit unless you moved) |
-| `Shift+Enter` | Paste as a file instead of image data |
+| `Shift+Enter` | Paste a local file as a file instead of image data |
+| `Ctrl+D` | Star or unstar the selection (or click the star on a tile) |
 | `Esc` | Close |
 
-## Build and install
+## Requirements
 
-Needs Qt 6.8+, KDE Frameworks 6 (CoreAddons, Config, DBusAddons, KIO, Kirigami), LayerShellQt and
-extra-cmake-modules. Thumbnails for videos need `ffmpegthumbs`.
+- KDE Plasma 6 on Wayland
+- Qt 6.8 or newer, KDE Frameworks 6
+- `xdg-desktop-portal-kde` (for pasting), which Plasma already ships
+- Optional: `ffmpegthumbs` for video thumbnails, and a colour emoji font such as Noto Color Emoji
+
+Every push is built and tested on Arch, Fedora, openSUSE Tumbleweed and Debian 13.
+
+## Install
+
+There are no distribution packages yet, so build from source. The dependency script knows Arch
+(and derivatives), Fedora, openSUSE Tumbleweed, Debian and Ubuntu:
 
 ```bash
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+sudo scripts/install-build-deps.sh
+```
+
+Then build and install into your home directory:
+
+```bash
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
       -DCMAKE_INSTALL_PREFIX=$HOME/.local -DMEMEPICK_AUTOSTART_DIR=$HOME/.config/autostart
 cmake --build build
 ctest --test-dir build --output-on-failure
 cmake --install build
-memepick --set-directory ~/Pictures/memes
 ```
 
-The folder can also be changed from the button in the overlay's footer.
+Log out and back in (or run `memepick --service`) and press the shortcut.
 
-`memepick --mode emoji` (or `local`, `gif`, `favorites`) opens straight into a mode, for binding a
-second shortcut.
+For a system-wide install or a distribution package, use the usual prefix instead
+(`-DCMAKE_INSTALL_PREFIX=/usr`); install locations follow KDE's standard directory variables, and
+the autostart entry then goes to `/etc/xdg/autostart`. On other distributions, install the
+equivalents of the packages listed in [scripts/install-build-deps.sh](scripts/install-build-deps.sh).
+
+## Settings
+
+Open the settings window from the button in the overlay's footer, the launcher entry's context
+menu, or `memepick --settings`. It manages the folders to pick from, the GIF API key and the
+shortcut.
+
+Settings are plain text in `~/.config/memepickrc` and can be edited by hand:
+
+```ini
+[General]
+Directories=/home/you/Pictures/memes,/home/you/Pictures/reactions
+```
+
+The same things can be done from the command line:
+
+```bash
+memepick --add-directory ~/Pictures/reactions
+memepick --set-directory ~/Pictures/memes      # replace the list with one folder
+memepick --set-gif-key YOUR_KLIPY_KEY
+memepick --mode emoji                          # open straight into a mode
+```
+
+`--mode` accepts `local`, `gif`, `emoji` and `favorites`, which makes it easy to bind extra
+shortcuts to specific modes.
 
 ## GIF search
 
-GIF mode uses the [KLIPY](https://klipy.com) API. Create a key in their Partner Panel, then:
-
-```bash
-memepick --set-gif-key YOUR_KEY
-```
-
-The key is stored in `~/.local/state/memepickstaterc`, not in the settings file.
+GIF mode uses the KLIPY API with your own key: create one in the Partner Panel at klipy.com and
+paste it into the settings window. The key is kept in `~/.local/state/memepickstaterc`, apart from
+the settings file, so it does not travel with synced dotfiles.
 
 A test key allows 100 requests an hour, so the picker is frugal with them:
 
@@ -66,12 +112,7 @@ A test key allows 100 requests an hour, so the picker is frugal with them:
 
 A GIF is pasted as its direct link, not as a file. KLIPY's integration requirements forbid storing
 or re-hosting their media, and a link is also instant and has no upload size limit. Chat apps that
-unfurl image links (Discord, Slack, Telegram) show it inline; elsewhere it stays a link. The grid
-loads KLIPY's small preview renditions and only the selected tile animates.
-
-Emoji data is read from `/usr/share/plasma/emoji/<locale>.dict` (part of plasma-desktop). That
-format is private to Plasma; if a Plasma update changes it, emoji mode shows "No emoji dictionary
-found" rather than wrong data.
+unfurl image links show it inline; elsewhere it stays a link.
 
 ## How pasting works
 
@@ -79,13 +120,31 @@ The pick is put on the clipboard, the overlay closes, and Ctrl+V is sent to the 
 focus through the XDG RemoteDesktop portal. Plasma asks for permission once and remembers it. If
 permission is declined the pick is still on the clipboard; paste it yourself.
 
+- Still images go on the clipboard as image data, which nearly every app accepts.
+- GIFs and videos go as a file reference, so they stay animated.
+- Emoji and GIF links go as text.
+
 The keystroke is positional (the physical Ctrl and the QWERTY "V" key), so it assumes Ctrl+V pastes
 on your layout.
 
-## Checking the overlay without touching your desktop
+## Emoji data
+
+Emoji are read from `/usr/share/plasma/emoji/<locale>.dict`, part of plasma-desktop. That format is
+private to Plasma; if a Plasma update changes it, emoji mode shows "No emoji dictionary found"
+rather than wrong data.
+
+## Development
 
 ```bash
-scripts/capture-overlay.sh /tmp/memepick.png --mode emoji
+scripts/ci-build.sh                                  # what CI runs: configure, build, test, install
+scripts/capture-overlay.sh /tmp/shot.png --mode emoji   # render in a headless KWin and screenshot
 ```
 
-This runs the built binary in a headless KWin with its own D-Bus session and writes a screenshot.
+The capture script runs the built binary in an isolated, headless KWin with its own D-Bus session,
+so nothing appears on your desktop.
+
+Versions follow [Semantic Versioning](https://semver.org); see [CHANGELOG.md](CHANGELOG.md).
+
+## License
+
+[MIT](LICENSE)
