@@ -7,6 +7,7 @@
 #include "gifpaste.h"
 #include "klipy.h"
 #include "mediaindex.h"
+#include "releasewait.h"
 #include "requestbudget.h"
 
 #include <KFileMetaData/UserMetaData>
@@ -516,6 +517,50 @@ private Q_SLOTS:
         const auto forced = ClipboardPayload::build(item(QStringLiteral("a")), ClipboardPayload::Form::File);
         QCOMPARE(forced->urls(), QList<QUrl>{expected});
         QVERIFY(!forced->hasImage());
+    }
+
+    void anActionRunsAtOnceWhenNoModifierIsHeld()
+    {
+        ReleaseWait wait([] { return false; }, 1s);
+        int runs = 0;
+        wait.then([&runs] { ++runs; });
+        QCOMPARE(runs, 1);
+    }
+
+    void anActionWaitsForTheModifierToBeReleased()
+    {
+        bool held = true;
+        ReleaseWait wait([&held] { return held; }, 5s);
+        int runs = 0;
+        wait.then([&runs] { ++runs; });
+        QTest::qWait(60);
+        QCOMPARE(runs, 0);
+
+        held = false;
+        QTRY_COMPARE_WITH_TIMEOUT(runs, 1, 1000);
+        QTest::qWait(40);
+        QCOMPARE(runs, 1);
+    }
+
+    void aModifierThatIsNeverReleasedStopsDelayingAfterThePatience()
+    {
+        ReleaseWait wait([] { return true; }, 100ms);
+        int runs = 0;
+        wait.then([&runs] { ++runs; });
+        QCOMPARE(runs, 0);
+        QTRY_COMPARE_WITH_TIMEOUT(runs, 1, 1000);
+    }
+
+    void aCancelledWaitNeverRunsItsAction()
+    {
+        bool held = true;
+        ReleaseWait wait([&held] { return held; }, 5s);
+        int runs = 0;
+        wait.then([&runs] { ++runs; });
+        wait.cancel();
+        held = false;
+        QTest::qWait(60);
+        QCOMPARE(runs, 0);
     }
 
     void readingAFormatFromThePayloadIsReported()

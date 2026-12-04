@@ -20,10 +20,11 @@ All notable changes to this project are documented here. The format follows
   `Shift+Enter` and `Ctrl+Enter` paste the other two. GIFs starred earlier have to be starred
   again before they can be pasted as a video.
 
-## [Unreleased]
-
 ### Fixed
 
+- A pick made with Shift held (a local file "as a file", for one) is pasted once Shift is let go.
+  The paste keystroke used to go out while Shift was still down, arriving as Ctrl+Shift+V, which
+  most apps ignore.
 - Files renamed, added, removed or replaced in the media folders are picked up as it happens,
   and their thumbnails made in the background. Until now the folders were only rescanned when
   the overlay opened, so the first opening after a bulk rename showed the old names and then

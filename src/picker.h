@@ -14,6 +14,7 @@ class GifModel;
 class MediaModel;
 class ObservedMimeData;
 class PortalPaste;
+class ReleaseWait;
 
 /** What the overlay talks to: open/close state, the active mode and query, and the pick-and-paste action. */
 class Picker : public QObject
@@ -118,6 +119,8 @@ private:
     QString m_query;
     PortalPaste *m_paste;
     GifFetcher *m_fetcher;
+    /** Holds the close-and-paste back while a pick's Shift or Ctrl is still down. */
+    ReleaseWait *m_release;
     GifPaste::Form m_gifForm;
     /** The GIF being downloaded for a paste, the query it was found with, and what it will be pasted as. */
     struct PendingGif {

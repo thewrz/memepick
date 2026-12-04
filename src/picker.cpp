@@ -9,6 +9,7 @@
 #include "mediaindex.h"
 #include "mediamodel.h"
 #include "portalpaste.h"
+#include "releasewait.h"
 #include "settings.h"
 
 #include <QClipboard>
@@ -29,6 +30,8 @@ namespace
 {
 /** Time for the compositor to hand keyboard focus back to the window under the overlay. */
 constexpr auto focusReturnDelay = 120ms;
+/** How long a pick waits for Shift or Ctrl to be let go before pasting anyway. */
+constexpr auto releasePatience = 2s;
 const QString localMode = QStringLiteral("local");
 const QString gifMode = QStringLiteral("gif");
 const QString emojiMode = QStringLiteral("emoji");
@@ -36,6 +39,11 @@ const QString favoritesMode = QStringLiteral("favorites");
 const QString mediaType = QStringLiteral("media");
 const QString emojiType = QStringLiteral("emoji");
 const QString gifType = QStringLiteral("gif");
+
+bool isModifierHeld()
+{
+    return QGuiApplication::queryKeyboardModifiers() & (Qt::ShiftModifier | Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier);
+}
 
 /** Where the one GIF being pasted is kept; a cache folder, so other apps can read it. */
 QString gifPasteDirectory()
@@ -53,6 +61,7 @@ Picker::Picker(MediaModel *media, GifModel *gifs, EmojiModel *emoji, FavoritesMo
     , m_mode(localMode)
     , m_paste(new PortalPaste(Settings::restoreToken(), this))
     , m_fetcher(new GifFetcher(gifPasteDirectory(), {}, this))
+    , m_release(new ReleaseWait(isModifierHeld, releasePatience, this))
     , m_gifForm(GifPaste::formFromName(Settings::gifForm()))
 {
     m_model->setDirectories(Settings::directories());
@@ -224,6 +233,7 @@ void Picker::show(const QString &mode)
 void Picker::dismiss()
 {
     qCInfo(lcOverlay) << "dismissed without a pick";
+    m_release->cancel();
     setOpen(false);
 }
 
@@ -231,6 +241,7 @@ void Picker::overlayClosedExternally()
 {
     if (m_open) {
         qCWarning(lcOverlay) << "the overlay window was closed from outside; marking the picker closed";
+        m_release->cancel();
         setOpen(false);
     }
 }
@@ -359,8 +370,12 @@ void Picker::copyAndPaste(ObservedMimeData *contents)
     });
     // Wayland only lets the focused client set the selection, so copy before the overlay closes.
     QGuiApplication::clipboard()->setMimeData(contents);
-    setOpen(false);
-    QTimer::singleShot(focusReturnDelay, m_paste, &PortalPaste::paste);
+    // The overlay closes when the pick's modifier keys are let go: the keystroke sent next must
+    // arrive as Ctrl+V, not Ctrl+Shift+V, and only this window hears about the release.
+    m_release->then([this] {
+        setOpen(false);
+        QTimer::singleShot(focusReturnDelay, m_paste, &PortalPaste::paste);
+    });
 }
 
 void Picker::setOpen(bool open)
