@@ -518,6 +518,20 @@ private Q_SLOTS:
         QVERIFY(!forced->hasImage());
     }
 
+    void readingAFormatFromThePayloadIsReported()
+    {
+        const auto file = ClipboardPayload::build(item(QStringLiteral("a"), MediaKind::Animated), ClipboardPayload::Form::Auto);
+        QSignalSpy fileRequests(file.get(), &ObservedMimeData::requested);
+        QVERIFY(!file->data(QStringLiteral("text/uri-list")).isEmpty());
+        QCOMPARE(fileRequests.size(), 1);
+        QCOMPARE(fileRequests.first().first().toString(), QStringLiteral("text/uri-list"));
+
+        const auto link = ClipboardPayload::text(QStringLiteral("https://example.invalid/a.gif"));
+        QSignalSpy linkRequests(link.get(), &ObservedMimeData::requested);
+        QCOMPARE(link->data(QStringLiteral("text/plain")), QByteArrayLiteral("https://example.invalid/a.gif"));
+        QCOMPARE(linkRequests.first().first().toString(), QStringLiteral("text/plain"));
+    }
+
     void undecodableStillFallsBackToFileReference()
     {
         const auto mime = ClipboardPayload::build(item(QStringLiteral("missing")), ClipboardPayload::Form::Auto);

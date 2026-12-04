@@ -37,6 +37,7 @@ add_library(memepickcore STATIC
     src/gifpaste.cpp
     src/klipy.cpp
     src/networkfailure.cpp
+    src/observedmimedata.cpp
     src/requestbudget.cpp
 )
 target_include_directories(memepickcore PUBLIC src)

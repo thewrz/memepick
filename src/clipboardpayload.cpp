@@ -6,10 +6,10 @@
 
 namespace
 {
-std::unique_ptr<QMimeData> fileReference(const QString &path)
+std::unique_ptr<ObservedMimeData> fileReference(const QString &path)
 {
     const QUrl url = QUrl::fromLocalFile(path);
-    auto mime = std::make_unique<QMimeData>();
+    auto mime = std::make_unique<ObservedMimeData>();
     mime->setUrls({url});
     // GTK and Electron file pastes look for this target rather than text/uri-list.
     mime->setData(QStringLiteral("x-special/gnome-copied-files"), QByteArrayLiteral("copy\n") + url.toEncoded());
@@ -17,7 +17,7 @@ std::unique_ptr<QMimeData> fileReference(const QString &path)
 }
 }
 
-std::unique_ptr<QMimeData> ClipboardPayload::build(const MediaItem &item, Form form)
+std::unique_ptr<ObservedMimeData> ClipboardPayload::build(const MediaItem &item, Form form)
 {
     if (form == Form::File || item.kind != MediaKind::Still) {
         return fileReference(item.path);
@@ -28,7 +28,14 @@ std::unique_ptr<QMimeData> ClipboardPayload::build(const MediaItem &item, Form f
     if (image.isNull()) {
         return fileReference(item.path);
     }
-    auto mime = std::make_unique<QMimeData>();
+    auto mime = std::make_unique<ObservedMimeData>();
     mime->setImageData(image);
+    return mime;
+}
+
+std::unique_ptr<ObservedMimeData> ClipboardPayload::text(const QString &text)
+{
+    auto mime = std::make_unique<ObservedMimeData>();
+    mime->setText(text);
     return mime;
 }

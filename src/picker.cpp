@@ -277,19 +277,15 @@ void Picker::chooseFavorite(const Favorite &favorite, Qt::KeyboardModifiers modi
         copyAndPaste(ClipboardPayload::build(item, asFile ? ClipboardPayload::Form::File : ClipboardPayload::Form::Auto).release());
         return;
     }
-    auto *text = new QMimeData;
-    text->setText(favorite.id);
-    copyAndPaste(text);
+    copyAndPaste(ClipboardPayload::text(favorite.id).release());
 }
 
 void Picker::chooseGif(const Favorite &gif, GifPaste::Form form)
 {
     abandonGifDownload();
     if (form == GifPaste::Form::Link) {
-        auto *text = new QMimeData;
-        text->setText(gif.link);
         m_gifs->registerShare(gif.id, m_query);
-        copyAndPaste(text);
+        copyAndPaste(ClipboardPayload::text(gif.link).release());
         return;
     }
     const bool asVideo = form == GifPaste::Form::Video;
@@ -351,9 +347,16 @@ void Picker::toggleFavorite(int row)
     }
 }
 
-void Picker::copyAndPaste(QMimeData *contents)
+void Picker::copyAndPaste(ObservedMimeData *contents)
 {
     setNotice(QString());
+    // Everything that reads the clipboard shows up here: the clipboard manager straight after
+    // the copy, then the app pasted into. A sandboxed app's file request goes through the file
+    // transfer portal inside Qt and is not seen.
+    qCInfo(lcOverlay).noquote() << "clipboard offers" << contents->formats().join(QLatin1String(", "));
+    connect(contents, &ObservedMimeData::requested, this, [](const QString &format) {
+        qCInfo(lcOverlay).noquote() << "clipboard format requested:" << format;
+    });
     // Wayland only lets the focused client set the selection, so copy before the overlay closes.
     QGuiApplication::clipboard()->setMimeData(contents);
     setOpen(false);

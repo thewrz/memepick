@@ -12,8 +12,8 @@ class FavoritesModel;
 class GifFetcher;
 class GifModel;
 class MediaModel;
+class ObservedMimeData;
 class PortalPaste;
-class QMimeData;
 
 /** What the overlay talks to: open/close state, the active mode and query, and the pick-and-paste action. */
 class Picker : public QObject
@@ -102,7 +102,7 @@ private:
     void setOpen(bool open);
     void setNotice(const QString &notice);
 
-    void copyAndPaste(QMimeData *contents);
+    void copyAndPaste(ObservedMimeData *contents);
     void chooseFavorite(const Favorite &favorite, Qt::KeyboardModifiers modifiers);
     void chooseGif(const Favorite &gif, GifPaste::Form form);
     void pasteFetchedGif(const QString &path);
