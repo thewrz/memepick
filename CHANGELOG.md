@@ -4,7 +4,7 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.0.2] - 2026-12-03
+## [Unreleased]
 
 ### Changed
 
@@ -25,6 +25,11 @@ All notable changes to this project are documented here. The format follows
 - A pick made with Shift held (a local file "as a file", for one) is pasted once Shift is let go.
   The paste keystroke used to go out while Shift was still down, arriving as Ctrl+Shift+V, which
   most apps ignore.
+
+## [1.0.2] - 2026-12-03
+
+### Fixed
+
 - Files renamed, added, removed or replaced in the media folders are picked up as it happens,
   and their thumbnails made in the background. Until now the folders were only rescanned when
   the overlay opened, so the first opening after a bulk rename showed the old names and then
