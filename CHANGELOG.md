@@ -4,6 +4,28 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- A GIF picked in GIF mode (or a starred one) is downloaded and pasted as a file, like a local
+  GIF, so it shows up animated in apps that display a pasted link as just a link. A download
+  that fails, takes longer than 15 seconds or is larger than 20 MB says so in the picker, which
+  stays open.
+
+### Added
+
+- An online GIF can also be pasted as a video (a small silent MP4), for apps that reduce a GIF
+  file to a single frame, or as its link. The settings choose which form `Enter` pastes;
+  `Shift+Enter` and `Ctrl+Enter` paste the other two. GIFs starred earlier have to be starred
+  again before they can be pasted as a video.
+
+### Fixed
+
+- A pick made with Shift held (a local file "as a file", for one) is pasted once Shift is let go.
+  The paste keystroke used to go out while Shift was still down, arriving as Ctrl+Shift+V, which
+  most apps ignore.
+
 ## [1.0.2] - 2026-12-03
 
 ### Fixed

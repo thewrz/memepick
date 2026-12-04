@@ -33,11 +33,16 @@ add_library(memepickcore STATIC
     src/clipboardpayload.cpp
     src/emojidict.cpp
     src/favorites.cpp
+    src/giffetcher.cpp
+    src/gifpaste.cpp
     src/klipy.cpp
+    src/networkfailure.cpp
+    src/observedmimedata.cpp
+    src/releasewait.cpp
     src/requestbudget.cpp
 )
 target_include_directories(memepickcore PUBLIC src)
-target_link_libraries(memepickcore PUBLIC Qt6::Gui KF6::CoreAddons PRIVATE KF6::FileMetaData)
+target_link_libraries(memepickcore PUBLIC Qt6::Gui Qt6::Network KF6::CoreAddons PRIVATE KF6::FileMetaData)
 
 add_subdirectory(src)
 

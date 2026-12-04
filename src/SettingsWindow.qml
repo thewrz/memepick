@@ -156,6 +156,43 @@ QQC2.ApplicationWindow {
             }
         }
 
+        RowLayout {
+            spacing: Kirigami.Units.smallSpacing
+
+            QQC2.Label {
+                text: qsTr("Enter pastes a GIF as")
+            }
+
+            QQC2.ComboBox {
+                Layout.fillWidth: true
+                textRole: "text"
+                valueRole: "value"
+                model: [
+                    {
+                        "value": "gif",
+                        "text": qsTr("A GIF file")
+                    },
+                    {
+                        "value": "video",
+                        "text": qsTr("A video")
+                    },
+                    {
+                        "value": "link",
+                        "text": qsTr("A link")
+                    }
+                ]
+                Component.onCompleted: currentIndex = indexOfValue(picker.gifForm)
+                onActivated: picker.gifForm = currentValue
+            }
+        }
+
+        QQC2.Label {
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+            color: Kirigami.Theme.disabledTextColor
+            text: qsTr("Apps that keep an attachment as the file it is show a GIF file animated. Apps that turn every image into a photo keep a single frame, and only show motion in a video. Shift+Enter and Ctrl+Enter paste the other two forms.")
+        }
+
         Kirigami.Separator {
             Layout.fillWidth: true
         }

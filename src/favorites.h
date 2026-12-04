@@ -13,9 +13,10 @@ struct Favorite {
     QString caption;
     /** For media: "still", "animated" or "video". */
     QString kind = {};
-    /** For GIFs: the preview image and the link that gets pasted. */
+    /** For GIFs: the preview image, the GIF's address, and its video's (empty if starred before videos were kept). */
     QString preview = {};
     QString link = {};
+    QString video = {};
 
     bool operator==(const Favorite &) const = default;
 };

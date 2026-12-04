@@ -31,7 +31,8 @@ in.
 | `Tab` / `Shift+Tab` | Next / previous mode (Memes, GIFs, Emoji, Favorites); the query carries over |
 | arrows | Move through the grid |
 | `Enter` | Paste the selection (the top hit unless you moved) |
-| `Shift+Enter` | Paste a local file as a file instead of image data |
+| `Shift+Enter` | Paste a local file as a file instead of image data; an online GIF in its second form |
+| `Ctrl+Enter` | Paste an online GIF in its third form |
 | `Ctrl+D` | Star or unstar the selection (or click the star on a tile) |
 | `Esc` | Close |
 
@@ -110,9 +111,26 @@ A test key allows 100 requests an hour, so the picker is frugal with them:
 - the footer shows how many requests are left this hour, counted locally since the service
   started; at zero it stops asking instead of collecting refusals
 
-A GIF is pasted as its direct link, not as a file. KLIPY's integration requirements forbid storing
-or re-hosting their media, and a link is also instant and has no upload size limit. Chat apps that
-unfurl image links show it inline; elsewhere it stays a link.
+A picked GIF can be pasted in three forms, because what arrives is decided by how the receiving
+app handles media, and nothing on the clipboard can tell those apps apart:
+
+- **A GIF file.** Apps that keep an attachment as the file it is (Discord, Slack, Matrix clients,
+  mail) show it animated. Apps that turn every image into a "photo" (WhatsApp is one) keep a
+  single frame of it.
+- **A video**, the same animation as a small silent MP4. It moves everywhere video does, including
+  the apps that flatten images; where files are kept as they are it shows as a video with a play
+  button. It is also far smaller than the GIF, so it downloads faster.
+- **A link**, as text. Instant and with no upload limit; shown inline only by apps that unfurl
+  image links.
+
+`Enter` pastes the form chosen in the settings (a GIF file to begin with), `Shift+Enter` and
+`Ctrl+Enter` the other two; the footer shows which is which. A file is downloaded first, limited
+to 20 MB and 15 seconds; if that fails, the picker stays open and says why.
+
+Only the file being pasted is kept on disk, in `~/.cache/memepick/gif-paste`: the next pick replaces
+it and a restart clears it. KLIPY's [integration requirements](https://docs.klipy.com/integration-requirements)
+ask integrations to load media from their URLs and not to keep copies without their approval, so
+nothing beyond that one file is stored, and each paste is still reported to their share endpoint.
 
 ## How pasting works
 
@@ -121,7 +139,8 @@ focus through the XDG RemoteDesktop portal. Plasma asks for permission once and 
 permission is declined the pick is still on the clipboard; paste it yourself.
 
 - Still images go on the clipboard as image data, which nearly every app accepts.
-- GIFs and videos go as a file reference, so they stay animated.
+- GIFs (local or picked online) and videos go as a file reference. Whether a GIF then stays
+  animated is up to the receiving app; see [GIF search](#gif-search).
 - Emoji and GIF links go as text.
 
 The keystroke is positional (the physical Ctrl and the QWERTY "V" key), so it assumes Ctrl+V pastes

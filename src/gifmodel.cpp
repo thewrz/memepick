@@ -1,5 +1,7 @@
 #include "gifmodel.h"
 
+#include "networkfailure.h"
+
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QLoggingCategory>
@@ -23,20 +25,6 @@ QString answerKey(const QString &query, int page)
     return QString::number(page) + QLatin1Char('\n') + query;
 }
 constexpr auto requestTimeout = 10s;
-
-/**
- * What went wrong with a request, for logs and the UI. Never QNetworkReply::errorString(): it
- * quotes the request URL, and KLIPY's URLs carry the API key in their path.
- */
-QString describeFailure(const QNetworkReply *reply)
-{
-    const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-    if (status != 0) {
-        return QStringLiteral("HTTP %1").arg(status);
-    }
-    return reply->error() == QNetworkReply::OperationCanceledError ? QStringLiteral("the request timed out")
-                                                                   : QStringLiteral("network error %1").arg(int(reply->error()));
-}
 }
 
 GifModel::GifModel(const QString &key, QObject *parent)
@@ -165,7 +153,7 @@ void GifModel::registerShare(const QString &slug, const QString &query)
     QNetworkReply *reply = m_network.post(request, body);
     connect(reply, &QNetworkReply::finished, reply, [reply] {
         if (reply->error() != QNetworkReply::NoError) {
-            qCWarning(lcGif).noquote() << "share was not registered:" << describeFailure(reply);
+            qCWarning(lcGif).noquote() << "share was not registered:" << NetworkFailure::describe(reply);
         }
         reply->deleteLater();
     });
@@ -229,7 +217,7 @@ void GifModel::finish(QNetworkReply *reply, const QString &query, int page)
     // KLIPY answers errors with a JSON body too, so prefer its message over the HTTP-level one.
     const Klipy::Page parsed = Klipy::parse(body);
     if (!parsed.error.isEmpty()) {
-        setError(body.isEmpty() ? describeFailure(reply) : parsed.error);
+        setError(body.isEmpty() ? NetworkFailure::describe(reply) : parsed.error);
         return;
     }
     m_answers.insert(answerKey(query, page), new Answer{parsed, QDateTime::currentDateTime()});

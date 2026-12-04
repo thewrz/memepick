@@ -23,7 +23,7 @@ GridView {
         current: GridView.isCurrentItem && grid.live
         starred: picker.favoritesRevision >= 0 && picker.isFavorite("emoji", glyph)
         onHovered: grid.currentIndex = index
-        onChosen: picker.choose(index, false)
+        onChosen: picker.choose(index, Qt.NoModifier)
         onStarToggled: picker.toggleFavorite(index)
     }
 

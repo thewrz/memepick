@@ -3,17 +3,23 @@
 #include "emojidict.h"
 #include "favorites.h"
 #include "fuzzyrank.h"
+#include "giffetcher.h"
+#include "gifpaste.h"
 #include "klipy.h"
 #include "mediaindex.h"
+#include "releasewait.h"
 #include "requestbudget.h"
 
 #include <KFileMetaData/UserMetaData>
 
 #include <QDataStream>
+#include <QDir>
 #include <QFile>
 #include <QImage>
 #include <QMimeData>
 #include <QSignalSpy>
+#include <QTcpServer>
+#include <QTcpSocket>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QUrl>
@@ -69,6 +75,33 @@ void touch(const QString &path)
     QVERIFY(file.open(QIODevice::WriteOnly));
     file.write("x");
 }
+
+const QByteArray tinyGif = QByteArrayLiteral("GIF89a") + QByteArray(64, '\x01');
+const QByteArray tinyVideo = QByteArray(4, '\0') + QByteArrayLiteral("ftypisom") + QByteArray(64, '\x01');
+
+/** Answers every request on a local port with one fixed body, the way a media CDN would. */
+class OneBodyServer : public QTcpServer
+{
+public:
+    explicit OneBodyServer(const QByteArray &body, const QByteArray &status = QByteArrayLiteral("200 OK"))
+    {
+        connect(this, &QTcpServer::newConnection, this, [this, body, status] {
+            QTcpSocket *socket = nextPendingConnection();
+            connect(socket, &QTcpSocket::readyRead, socket, [socket, body, status] {
+                socket->readAll();
+                socket->write("HTTP/1.1 " + status + "\r\nContent-Length: " + QByteArray::number(body.size()) + "\r\nConnection: close\r\n\r\n" + body);
+                socket->disconnectFromHost();
+            });
+            connect(socket, &QTcpSocket::disconnected, socket, &QObject::deleteLater);
+        });
+        listen(QHostAddress::LocalHost);
+    }
+
+    QUrl url() const
+    {
+        return QUrl(QStringLiteral("http://127.0.0.1:%1/cat.gif").arg(serverPort()));
+    }
+};
 }
 
 class CoreTest : public QObject
@@ -295,7 +328,8 @@ private Q_SLOTS:
     void favoritesRoundTripThroughJson()
     {
         const QList<Favorite> favorites{
-            {QStringLiteral("gif"), QStringLiteral("42"), QStringLiteral("Hello"), {}, QStringLiteral("https://x/p.jpg"), QStringLiteral("https://x/a.gif")},
+            {QStringLiteral("gif"), QStringLiteral("42"), QStringLiteral("Hello"), {}, QStringLiteral("https://x/p.jpg"), QStringLiteral("https://x/a.gif"),
+             QStringLiteral("https://x/a.mp4")},
             {QStringLiteral("media"), QStringLiteral("/memes/cat.gif"), QStringLiteral("cat"), QStringLiteral("animated")},
         };
         QCOMPARE(Favorites::fromJson(Favorites::toJson(favorites)), favorites);
@@ -329,6 +363,7 @@ private Q_SLOTS:
         QByteArray json = QByteArrayLiteral(R"({"result":true,"data":{"data":[
             {"id":8041071659142944,"slug":"hello-hi-662","title":"Hello","tags":["hi","wave"],"type":"gif","file":{
                 "hd":{"gif":{"url":"BASE/hd.gif","width":498,"height":498,"size":4001918},
+                      "mp4":{"url":"BASE/hd.mp4"},
                       "webp":{"url":"BASE/hd.webp"}},
                 "sm":{"jpg":{"url":"BASE/sm.jpg"},"webp":{"url":"BASE/sm.webp"},
                       "gif":{"url":"BASE/sm.gif"}}}},
@@ -348,11 +383,13 @@ private Q_SLOTS:
         QCOMPARE(hello.still, QUrl(QStringLiteral("https://static.klipy.com/sm.jpg")));
         QCOMPARE(hello.animated, QUrl(QStringLiteral("https://static.klipy.com/sm.webp")));
         QCOMPARE(hello.link, QUrl(QStringLiteral("https://static.klipy.com/hd.gif")));
+        QCOMPARE(hello.video, QUrl(QStringLiteral("https://static.klipy.com/hd.mp4")));
         QCOMPARE(Klipy::caption(hello), QStringLiteral("Hello #hi #wave"));
 
         const GifResult fallback = page.results.at(1);
         QCOMPARE(fallback.link, QUrl(QStringLiteral("https://static.klipy.com/md.gif")));
         QCOMPARE(fallback.still, QUrl(QStringLiteral("https://static.klipy.com/md.jpg")));
+        QVERIFY(fallback.video.isEmpty());
         QCOMPARE(Klipy::caption(fallback), QStringLiteral("only-medium"));
     }
 
@@ -482,11 +519,264 @@ private Q_SLOTS:
         QVERIFY(!forced->hasImage());
     }
 
+    void anActionRunsAtOnceWhenNoModifierIsHeld()
+    {
+        ReleaseWait wait([] { return false; }, 1s);
+        int runs = 0;
+        wait.then([&runs] { ++runs; });
+        QCOMPARE(runs, 1);
+    }
+
+    void anActionWaitsForTheModifierToBeReleased()
+    {
+        bool held = true;
+        ReleaseWait wait([&held] { return held; }, 5s);
+        int runs = 0;
+        wait.then([&runs] { ++runs; });
+        QTest::qWait(60);
+        QCOMPARE(runs, 0);
+
+        held = false;
+        QTRY_COMPARE_WITH_TIMEOUT(runs, 1, 1000);
+        QTest::qWait(40);
+        QCOMPARE(runs, 1);
+    }
+
+    void aModifierThatIsNeverReleasedStopsDelayingAfterThePatience()
+    {
+        ReleaseWait wait([] { return true; }, 100ms);
+        int runs = 0;
+        wait.then([&runs] { ++runs; });
+        QCOMPARE(runs, 0);
+        QTRY_COMPARE_WITH_TIMEOUT(runs, 1, 1000);
+    }
+
+    void aCancelledWaitNeverRunsItsAction()
+    {
+        bool held = true;
+        ReleaseWait wait([&held] { return held; }, 5s);
+        int runs = 0;
+        wait.then([&runs] { ++runs; });
+        wait.cancel();
+        held = false;
+        QTest::qWait(60);
+        QCOMPARE(runs, 0);
+    }
+
+    void readingAFormatFromThePayloadIsReported()
+    {
+        const auto file = ClipboardPayload::build(item(QStringLiteral("a"), MediaKind::Animated), ClipboardPayload::Form::Auto);
+        QSignalSpy fileRequests(file.get(), &ObservedMimeData::requested);
+        QVERIFY(!file->data(QStringLiteral("text/uri-list")).isEmpty());
+        QCOMPARE(fileRequests.size(), 1);
+        QCOMPARE(fileRequests.first().first().toString(), QStringLiteral("text/uri-list"));
+
+        const auto link = ClipboardPayload::text(QStringLiteral("https://example.invalid/a.gif"));
+        QSignalSpy linkRequests(link.get(), &ObservedMimeData::requested);
+        QCOMPARE(link->data(QStringLiteral("text/plain")), QByteArrayLiteral("https://example.invalid/a.gif"));
+        QCOMPARE(linkRequests.first().first().toString(), QStringLiteral("text/plain"));
+    }
+
     void undecodableStillFallsBackToFileReference()
     {
         const auto mime = ClipboardPayload::build(item(QStringLiteral("missing")), ClipboardPayload::Form::Auto);
         QVERIFY(mime->hasUrls());
         QVERIFY(!mime->hasImage());
+    }
+
+    void onlyHttpsGifAddressesAreFetched()
+    {
+        QVERIFY(GifPaste::isFetchable(QUrl(QStringLiteral("https://static.klipy.com/ii/a/b.gif"))));
+        QVERIFY(!GifPaste::isFetchable(QUrl(QStringLiteral("http://static.klipy.com/ii/a/b.gif"))));
+        QVERIFY(!GifPaste::isFetchable(QUrl(QStringLiteral("file:///etc/passwd"))));
+        QVERIFY(!GifPaste::isFetchable(QUrl(QStringLiteral("https:///nohost.gif"))));
+        QVERIFY(!GifPaste::isFetchable(QUrl()));
+    }
+
+    void aSlugBecomesASafeFileNameForItsContainer()
+    {
+        using GifPaste::Form;
+        QCOMPARE(GifPaste::fileName(QStringLiteral("hello-hi-662"), Form::Gif), QStringLiteral("hello-hi-662.gif"));
+        QCOMPARE(GifPaste::fileName(QStringLiteral("hello-hi-662"), Form::Video), QStringLiteral("hello-hi-662.mp4"));
+        QCOMPARE(GifPaste::fileName(QStringLiteral("../../etc/passwd"), Form::Gif), QStringLiteral("etc-passwd.gif"));
+        QCOMPARE(GifPaste::fileName(QStringLiteral("///"), Form::Gif), QStringLiteral("gif.gif"));
+        QCOMPARE(GifPaste::fileName(QString(300, QLatin1Char('a')), Form::Gif).size(), 84);
+    }
+
+    void downloadedBytesMustBeTheContainerAskedFor()
+    {
+        using GifPaste::Form;
+        QVERIFY(GifPaste::matches(Form::Gif, tinyGif));
+        QVERIFY(GifPaste::matches(Form::Gif, QByteArrayLiteral("GIF87a...")));
+        QVERIFY(!GifPaste::matches(Form::Gif, QByteArrayLiteral("<html>not found</html>")));
+        QVERIFY(!GifPaste::matches(Form::Gif, QByteArray()));
+        QVERIFY(GifPaste::matches(Form::Video, tinyVideo));
+        QVERIFY(!GifPaste::matches(Form::Video, tinyGif));
+        QVERIFY(!GifPaste::matches(Form::Gif, tinyVideo));
+        QVERIFY(!GifPaste::matches(Form::Link, tinyGif));
+    }
+
+    void thePreferredFormIsPlainEnterAndTheOthersFollowInOrder()
+    {
+        using GifPaste::Form;
+        QCOMPARE(GifPaste::formOrder(Form::Gif), (QList<Form>{Form::Gif, Form::Video, Form::Link}));
+        QCOMPARE(GifPaste::formOrder(Form::Video), (QList<Form>{Form::Video, Form::Gif, Form::Link}));
+        QCOMPARE(GifPaste::formOrder(Form::Link), (QList<Form>{Form::Link, Form::Gif, Form::Video}));
+
+        QCOMPARE(GifPaste::formFor(Form::Video, Qt::NoModifier), Form::Video);
+        QCOMPARE(GifPaste::formFor(Form::Video, Qt::ShiftModifier), Form::Gif);
+        QCOMPARE(GifPaste::formFor(Form::Video, Qt::ControlModifier), Form::Link);
+        QCOMPARE(GifPaste::formFor(Form::Gif, Qt::ShiftModifier | Qt::KeypadModifier), Form::Video);
+    }
+
+    void formNamesRoundTripAndUnknownOnesMeanGif()
+    {
+        using GifPaste::Form;
+        for (const Form form : {Form::Gif, Form::Video, Form::Link}) {
+            QCOMPARE(GifPaste::formFromName(GifPaste::formName(form)), form);
+        }
+        QCOMPARE(GifPaste::formName(Form::Video), QStringLiteral("video"));
+        QCOMPARE(GifPaste::formFromName(QStringLiteral("hologram")), Form::Gif);
+    }
+
+    void storingAGifKeepsOnlyTheNewestOne()
+    {
+        QTemporaryDir dir;
+        const QString folder = dir.filePath(QStringLiteral("made/on/demand"));
+        const auto first = GifPaste::store(folder, QStringLiteral("first"), GifPaste::Form::Gif, tinyGif);
+        QVERIFY(first);
+        const auto second = GifPaste::store(folder, QStringLiteral("second"), GifPaste::Form::Video, tinyVideo);
+        QVERIFY(second);
+
+        QVERIFY(!QFile::exists(*first));
+        QCOMPARE(QDir(folder).entryList(QDir::Files), QStringList{QStringLiteral("second.mp4")});
+        QFile stored(*second);
+        QVERIFY(stored.open(QIODevice::ReadOnly));
+        QCOMPARE(stored.readAll(), tinyVideo);
+
+        GifPaste::clear(folder);
+        QVERIFY(QDir(folder).entryList(QDir::Files).isEmpty());
+    }
+
+    void storingWhereNothingCanBeWrittenFails()
+    {
+        QTemporaryDir dir;
+        const QString blocker = dir.filePath(QStringLiteral("a-file"));
+        touch(blocker);
+        QVERIFY(!GifPaste::store(blocker + QStringLiteral("/below"), QStringLiteral("x"), GifPaste::Form::Gif, tinyGif));
+    }
+
+    void aFetchedGifPastesLikeALocalAnimatedFile()
+    {
+        QTemporaryDir dir;
+        OneBodyServer server(tinyGif);
+        GifFetcher fetcher(dir.path());
+        QSignalSpy fetched(&fetcher, &GifFetcher::fetched);
+        QSignalSpy failed(&fetcher, &GifFetcher::failed);
+
+        fetcher.fetch(server.url(), QStringLiteral("happy-cat"), GifPaste::Form::Gif);
+        QVERIFY(fetcher.isBusy());
+        QVERIFY(fetched.wait(5000));
+        QVERIFY(!fetcher.isBusy());
+        QVERIFY(failed.isEmpty());
+
+        const QString path = fetched.first().first().toString();
+        QCOMPARE(path, dir.filePath(QStringLiteral("happy-cat.gif")));
+        const auto mime = ClipboardPayload::build({path, {}, MediaKind::Animated, {}, {}, {}}, ClipboardPayload::Form::Auto);
+        QCOMPARE(mime->urls(), QList<QUrl>{QUrl::fromLocalFile(path)});
+        QVERIFY(!mime->hasImage());
+    }
+
+    void aFetchedVideoIsStoredAsAVideoFile()
+    {
+        QTemporaryDir dir;
+        OneBodyServer server(tinyVideo);
+        GifFetcher fetcher(dir.path());
+        QSignalSpy fetched(&fetcher, &GifFetcher::fetched);
+
+        fetcher.fetch(server.url(), QStringLiteral("happy-cat"), GifPaste::Form::Video);
+        QVERIFY(fetched.wait(5000));
+        QCOMPARE(fetched.first().first().toString(), dir.filePath(QStringLiteral("happy-cat.mp4")));
+    }
+
+    void aGifWhereAVideoWasAskedForFails()
+    {
+        QTemporaryDir dir;
+        OneBodyServer server(tinyGif);
+        GifFetcher fetcher(dir.path());
+        QSignalSpy failed(&fetcher, &GifFetcher::failed);
+
+        fetcher.fetch(server.url(), QStringLiteral("mislabelled"), GifPaste::Form::Video);
+        QVERIFY(failed.wait(5000));
+        QVERIFY(QDir(dir.path()).entryList(QDir::Files).isEmpty());
+    }
+
+    void aDownloadOverTheSizeLimitFailsAndLeavesNoFile()
+    {
+        QTemporaryDir dir;
+        OneBodyServer server(QByteArrayLiteral("GIF89a") + QByteArray(4096, 'x'));
+        GifFetcher fetcher(dir.path(), {1024, 5s});
+        QSignalSpy fetched(&fetcher, &GifFetcher::fetched);
+        QSignalSpy failed(&fetcher, &GifFetcher::failed);
+
+        fetcher.fetch(server.url(), QStringLiteral("huge"), GifPaste::Form::Gif);
+        QVERIFY(failed.wait(5000));
+        QVERIFY(fetched.isEmpty());
+        QVERIFY(!fetcher.isBusy());
+        QVERIFY(QDir(dir.path()).entryList(QDir::Files).isEmpty());
+    }
+
+    void aDownloadThatIsNotAGifFails()
+    {
+        QTemporaryDir dir;
+        OneBodyServer server(QByteArrayLiteral("<html>blocked</html>"));
+        GifFetcher fetcher(dir.path());
+        QSignalSpy failed(&fetcher, &GifFetcher::failed);
+
+        fetcher.fetch(server.url(), QStringLiteral("page"), GifPaste::Form::Gif);
+        QVERIFY(failed.wait(5000));
+        QVERIFY(QDir(dir.path()).entryList(QDir::Files).isEmpty());
+    }
+
+    void aRefusedDownloadReportsItsHttpStatus()
+    {
+        QTemporaryDir dir;
+        OneBodyServer server(QByteArrayLiteral("gone"), QByteArrayLiteral("404 Not Found"));
+        GifFetcher fetcher(dir.path());
+        QSignalSpy failed(&fetcher, &GifFetcher::failed);
+
+        fetcher.fetch(server.url(), QStringLiteral("gone"), GifPaste::Form::Gif);
+        QVERIFY(failed.wait(5000));
+        QVERIFY(failed.first().first().toString().contains(QStringLiteral("404")));
+    }
+
+    void aDownloadSlowerThanTheTimeLimitFails()
+    {
+        QTemporaryDir dir;
+        QTcpServer silent;
+        QVERIFY(silent.listen(QHostAddress::LocalHost));
+        GifFetcher fetcher(dir.path(), {1024, 200ms});
+        QSignalSpy failed(&fetcher, &GifFetcher::failed);
+
+        fetcher.fetch(QUrl(QStringLiteral("http://127.0.0.1:%1/slow.gif").arg(silent.serverPort())), QStringLiteral("slow"), GifPaste::Form::Gif);
+        QVERIFY(failed.wait(5000));
+        QVERIFY(!fetcher.isBusy());
+    }
+
+    void aCancelledDownloadReportsNothing()
+    {
+        QTemporaryDir dir;
+        OneBodyServer server(tinyGif);
+        GifFetcher fetcher(dir.path());
+        QSignalSpy fetched(&fetcher, &GifFetcher::fetched);
+        QSignalSpy failed(&fetcher, &GifFetcher::failed);
+
+        fetcher.fetch(server.url(), QStringLiteral("unwanted"), GifPaste::Form::Gif);
+        fetcher.cancel();
+        QVERIFY(!fetcher.isBusy());
+        QTest::qWait(300);
+        QVERIFY(fetched.isEmpty());
+        QVERIFY(failed.isEmpty());
     }
 };
 

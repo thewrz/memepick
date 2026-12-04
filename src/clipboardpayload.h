@@ -1,10 +1,9 @@
 #pragma once
 
 #include "mediaitem.h"
+#include "observedmimedata.h"
 
 #include <memory>
-
-class QMimeData;
 
 namespace ClipboardPayload
 {
@@ -16,5 +15,7 @@ enum class Form {
 };
 
 /** Clipboard contents for @p item. A still that cannot be decoded falls back to a file reference. */
-std::unique_ptr<QMimeData> build(const MediaItem &item, Form form);
+std::unique_ptr<ObservedMimeData> build(const MediaItem &item, Form form);
+/** Clipboard contents that are just @p text: an emoji, or a link. */
+std::unique_ptr<ObservedMimeData> text(const QString &text);
 }

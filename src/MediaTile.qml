@@ -21,7 +21,8 @@ Item {
     readonly property real corner: Kirigami.Units.cornerRadius * 1.5
 
     signal hovered
-    signal chosen(bool asFile)
+    /** @p modifiers are the keys held during the click; see Picker::choose(). */
+    signal chosen(int modifiers)
     signal starToggled
 
     Item {
@@ -155,7 +156,7 @@ Item {
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         onPositionChanged: tile.hovered()
-        onClicked: mouse => tile.chosen(mouse.modifiers & Qt.ShiftModifier)
+        onClicked: mouse => tile.chosen(mouse.modifiers)
     }
 
     StarButton {

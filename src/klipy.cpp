@@ -40,6 +40,7 @@ GifResult toResult(const QJsonObject &item)
         rendition(file, smallFirst, QStringLiteral("jpg")),
         rendition(file, smallFirst, QStringLiteral("webp")),
         rendition(file, largeFirst, QStringLiteral("gif")),
+        rendition(file, largeFirst, QStringLiteral("mp4")),
     };
 }
 }

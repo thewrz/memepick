@@ -46,6 +46,7 @@ QByteArray Favorites::toJson(const QList<Favorite> &favorites)
             {QStringLiteral("kind"), favorite.kind},
             {QStringLiteral("preview"), favorite.preview},
             {QStringLiteral("link"), favorite.link},
+            {QStringLiteral("video"), favorite.video},
         });
     }
     return QJsonDocument(QJsonObject{{QStringLiteral("favorites"), entries}}).toJson();
@@ -64,6 +65,7 @@ QList<Favorite> Favorites::fromJson(const QByteArray &json)
             object.value(QStringLiteral("kind")).toString(),
             object.value(QStringLiteral("preview")).toString(),
             object.value(QStringLiteral("link")).toString(),
+            object.value(QStringLiteral("video")).toString(),
         };
         if (!favorite.type.isEmpty() && !favorite.id.isEmpty()) {
             favorites.append(favorite);

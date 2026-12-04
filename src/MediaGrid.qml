@@ -26,7 +26,7 @@ GridView {
         starred: picker.favoritesRevision >= 0 && picker.isFavorite("media", path)
         onStarToggled: picker.toggleFavorite(index)
         onHovered: grid.currentIndex = index
-        onChosen: asFile => picker.choose(index, asFile)
+        onChosen: modifiers => picker.choose(index, modifiers)
     }
 
     FontMetrics {
