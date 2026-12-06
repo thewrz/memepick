@@ -16,8 +16,6 @@ Item {
 
     // Emoji tiles have no frame and are never previewed.
     readonly property Item tile: grid.currentItem && grid.currentItem.frame ? grid.currentItem : null
-    readonly property string kind: tile ? tile.kind : ""
-    readonly property url playSource: tile ? tile.playSource : ""
     readonly property rect tileRect: tile ? Qt.rect(tile.x - grid.contentX + tile.frame.x, tile.y - grid.contentY + tile.frame.y, tile.frame.width, tile.frame.height) : Qt.rect(0, 0, 0, 0)
     readonly property rect target: tile ? picker.previewRect(tileRect, tile.previewShape, Qt.rect(0, 0, width, height)) : Qt.rect(0, 0, 0, 0)
     readonly property bool shown: allowed && target.width > 0
@@ -27,6 +25,14 @@ Item {
 
     function grown(from: real, to: real): real {
         return from + (to - from) * growth;
+    }
+
+    /**
+     * What to play or show if the previewed tile is of @p kind, and nothing otherwise. Kind and
+     * source are read together, so a player is never handed the next tile's file of another kind.
+     */
+    function sourceFor(kind: string): url {
+        return shown && tile.kind === kind ? tile.playSource : "";
     }
 
     onTileChanged: grow.restart()
@@ -88,16 +94,16 @@ Item {
                 asynchronous: true
                 autoTransform: true
                 fillMode: Image.PreserveAspectCrop
-                source: preview.shown && preview.kind === "still" ? preview.playSource : ""
+                source: preview.sourceFor("still")
                 sourceSize: Qt.size(preview.target.width, preview.target.height)
             }
 
             Loader {
                 anchors.fill: parent
-                active: preview.shown && preview.kind === "animated"
+                active: preview.sourceFor("animated").toString() !== ""
                 sourceComponent: AnimatedImage {
                     fillMode: Image.PreserveAspectCrop
-                    source: preview.playSource
+                    source: preview.sourceFor("animated")
                 }
             }
 
@@ -105,13 +111,13 @@ Item {
                 id: video
 
                 anchors.fill: parent
-                active: preview.shown && preview.kind === "video"
+                active: preview.sourceFor("video").toString() !== ""
                 source: active ? Qt.resolvedUrl("VideoPreview.qml") : ""
 
                 Binding {
                     target: video.item
                     property: "source"
-                    value: preview.playSource
+                    value: preview.sourceFor("video")
                     when: video.status === Loader.Ready
                 }
             }
@@ -137,15 +143,14 @@ Item {
             border.width: 2
             border.color: Kirigami.Theme.highlightColor
         }
-    }
 
-    // Stays where the tile's own star is: anywhere else the pointer would cross another tile on
-    // its way there, and select that one instead.
-    StarButton {
-        x: preview.tileRect.x + Kirigami.Units.smallSpacing * 1.5
-        y: preview.tileRect.y + Kirigami.Units.smallSpacing * 1.5
-        visible: preview.shown
-        starred: preview.tile ? preview.tile.starred : false
-        onToggled: preview.tile.starToggled()
+        // The preview covers the tile's own star, so it carries one in the same corner.
+        StarButton {
+            anchors.top: parent.top
+            anchors.left: parent.left
+            anchors.margins: Kirigami.Units.smallSpacing * 1.5
+            starred: preview.tile ? preview.tile.starred : false
+            onToggled: preview.tile.starToggled()
+        }
     }
 }

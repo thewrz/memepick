@@ -14,7 +14,8 @@ in.
 ## Features
 
 - **Memes**: fuzzy search over one or more local folders (recursive). Stills, GIFs, animated WebP
-  and videos get thumbnails; the hovered or selected tile plays in place.
+  and videos get thumbnails. The hovered or selected tile grows into a preview of the whole
+  image, uncropped, floating over the grid; GIFs and videos play in it.
 - **GIFs**: online search through [KLIPY](https://klipy.com) with your own free API key.
 - **Emoji**: search by name and keyword, using the dictionary Plasma's own emoji picker ships.
 - **Favorites**: star anything from any mode and reach it from its own tab.
