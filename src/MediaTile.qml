@@ -14,11 +14,23 @@ Item {
     property bool current: false
     property bool starred: false
 
-    /** What the tile plays while selected; a local file's own URL unless the model supplies one. */
+    /** What the preview plays or shows for this tile; a local file's own URL unless the model supplies one. */
     property url playSource: "file://" + path.split("/").map(encodeURIComponent).join("/")
     /** Off where every tile is a GIF and the badge would say nothing. */
     property bool showBadge: true
     readonly property real corner: Kirigami.Units.cornerRadius * 1.5
+    /** The part of the tile that holds the image; the preview grows out of it. */
+    readonly property Item frame: content
+    /**
+     * The size whose shape the preview takes: the image's own once the thumbnail is in, the
+     * tile's when there is no thumbnail to be had, and none while one is still loading.
+     */
+    readonly property size previewShape: {
+        if (thumbnail.status === Image.Ready) {
+            return Qt.size(thumbnail.implicitWidth, thumbnail.implicitHeight);
+        }
+        return thumbnail.status === Image.Error ? Qt.size(content.width, content.height) : Qt.size(0, 0);
+    }
 
     signal hovered
     /** @p modifiers are the keys held during the click; see Picker::choose(). */
@@ -75,23 +87,6 @@ Item {
             visible: thumbnail.status === Image.Error
             source: tile.kind === "video" ? "video-x-generic" : "image-x-generic"
             opacity: 0.5
-        }
-
-        // Only the selected tile plays, so a folder full of GIFs and clips costs nothing at rest.
-        Loader {
-            anchors.fill: parent
-            active: tile.current && tile.kind === "animated"
-            sourceComponent: AnimatedImage {
-                fillMode: Image.PreserveAspectCrop
-                source: tile.playSource
-            }
-        }
-
-        Loader {
-            anchors.fill: parent
-            active: tile.current && tile.kind === "video"
-            source: active ? Qt.resolvedUrl("VideoPreview.qml") : ""
-            onLoaded: item.source = tile.playSource
         }
 
         Rectangle {

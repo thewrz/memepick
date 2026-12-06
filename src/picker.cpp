@@ -9,7 +9,9 @@
 #include "mediaindex.h"
 #include "mediamodel.h"
 #include "portalpaste.h"
+#include "previewgeometry.h"
 #include "releasewait.h"
+#include "searchsettle.h"
 #include "settings.h"
 
 #include <QClipboard>
@@ -32,6 +34,8 @@ namespace
 constexpr auto focusReturnDelay = 120ms;
 /** How long a pick waits for Shift or Ctrl to be let go before pasting anyway. */
 constexpr auto releasePatience = 2s;
+/** How long typing must pause before the first result's preview comes up. */
+constexpr auto previewPause = 500ms;
 const QString localMode = QStringLiteral("local");
 const QString gifMode = QStringLiteral("gif");
 const QString emojiMode = QStringLiteral("emoji");
@@ -62,10 +66,13 @@ Picker::Picker(MediaModel *media, GifModel *gifs, EmojiModel *emoji, FavoritesMo
     , m_paste(new PortalPaste(Settings::restoreToken(), this))
     , m_fetcher(new GifFetcher(gifPasteDirectory(), {}, this))
     , m_release(new ReleaseWait(isModifierHeld, releasePatience, this))
+    , m_settle(new SearchSettle(this))
     , m_gifForm(GifPaste::formFromName(Settings::gifForm()))
 {
     m_model->setDirectories(Settings::directories());
     connect(m_paste, &PortalPaste::restoreTokenChanged, this, &Settings::setRestoreToken);
+    connect(m_settle, &SearchSettle::settledChanged, this, &Picker::searchSettledChanged);
+    connect(m_gifs, &GifModel::searchingChanged, this, &Picker::updateSearchBusy);
     connect(m_paste, &PortalPaste::failed, this, [this](const QString &reason) {
         setNotice(tr("Copied, but not pasted: %1").arg(reason));
     });
@@ -192,6 +199,7 @@ void Picker::setMode(const QString &mode)
     }
     m_mode = mode;
     m_gifs->setActive(m_open && m_mode == gifMode);
+    updateSearchBusy();
     Q_EMIT modeChanged();
 }
 
@@ -217,7 +225,25 @@ void Picker::setQuery(const QString &query)
     m_gifs->setQuery(query);
     m_emoji->setQuery(query);
     m_favorites->setQuery(query);
+    // Nobody is typing while the overlay is closed; the query is only being cleared for next time.
+    m_settle->restart(m_open ? previewPause : 0ms);
     Q_EMIT queryChanged();
+}
+
+bool Picker::isSearchSettled() const
+{
+    return m_settle->isSettled();
+}
+
+QRectF Picker::previewRect(const QRectF &tile, const QSizeF &source, const QRectF &bounds) const
+{
+    return PreviewGeometry::place(tile, source, bounds);
+}
+
+void Picker::updateSearchBusy()
+{
+    // Only the GIF search fetches anything; the other modes answer as each key is typed.
+    m_settle->setBusy(m_mode == gifMode && m_gifs->isSearching());
 }
 
 void Picker::show(const QString &mode)

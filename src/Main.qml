@@ -22,6 +22,9 @@ Window {
             "link": qsTr("link")
         })
 
+    /** The selection was moved by hand (hover or arrow keys) since the query last changed. */
+    property bool handPicked: false
+
     function chooseCurrent(modifiers: int) {
         picker.choose(grid.currentIndex, modifiers);
     }
@@ -53,6 +56,20 @@ Window {
 
         function onOpenChanged() {
             root.visible = picker.open;
+        }
+
+        function onQueryChanged() {
+            root.handPicked = false;
+        }
+    }
+
+    Connections {
+        target: root.grid
+        // The emoji grid has nothing to preview and no such signal.
+        ignoreUnknownSignals: true
+
+        function onHandPicked() {
+            root.handPicked = true;
         }
     }
 
@@ -106,6 +123,7 @@ Window {
         }
         search.clear();
         search.forceActiveFocus();
+        handPicked = false;
         appear.restart();
     }
 
@@ -193,10 +211,22 @@ Window {
                     }
                     onTextChanged: picker.query = text
 
-                    Keys.onUpPressed: root.grid.moveCurrentIndexUp()
-                    Keys.onDownPressed: root.grid.moveCurrentIndexDown()
-                    Keys.onLeftPressed: root.grid.moveCurrentIndexLeft()
-                    Keys.onRightPressed: root.grid.moveCurrentIndexRight()
+                    Keys.onUpPressed: {
+                        root.grid.moveCurrentIndexUp();
+                        root.handPicked = true;
+                    }
+                    Keys.onDownPressed: {
+                        root.grid.moveCurrentIndexDown();
+                        root.handPicked = true;
+                    }
+                    Keys.onLeftPressed: {
+                        root.grid.moveCurrentIndexLeft();
+                        root.handPicked = true;
+                    }
+                    Keys.onRightPressed: {
+                        root.grid.moveCurrentIndexRight();
+                        root.handPicked = true;
+                    }
                     Keys.onPressed: event => {
                         if (event.key === Qt.Key_D && (event.modifiers & Qt.ControlModifier)) {
                             picker.toggleFavorite(root.grid.currentIndex);
@@ -229,18 +259,29 @@ Window {
                 color: root.hairline
             }
 
-            StackLayout {
-                id: grids
-
+            Item {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 Layout.margins: Kirigami.Units.smallSpacing * 2
-                currentIndex: picker.modes.indexOf(picker.mode)
 
-                MediaGrid {}
-                GifGrid {}
-                EmojiGrid {}
-                FavoritesGrid {}
+                StackLayout {
+                    id: grids
+
+                    anchors.fill: parent
+                    currentIndex: picker.modes.indexOf(picker.mode)
+
+                    MediaGrid {}
+                    GifGrid {}
+                    EmojiGrid {}
+                    FavoritesGrid {}
+                }
+
+                MediaPreview {
+                    anchors.fill: parent
+                    grid: root.grid
+                    // The first result waits for the search to settle; a selection made by hand does not.
+                    allowed: root.grid.live && !appear.running && (picker.searchSettled || root.handPicked)
+                }
             }
 
             Rectangle {

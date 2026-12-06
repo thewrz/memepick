@@ -46,6 +46,8 @@ public:
 
     bool isConfigured() const;
     bool isLoading() const;
+    /** Results for the typed query are still on their way: typing has not paused yet, or its first page is being fetched. */
+    bool isSearching() const;
     QString error() const;
     int requestsLeft() const;
     int requestLimit() const;
@@ -67,6 +69,7 @@ public:
 Q_SIGNALS:
     void configuredChanged();
     void loadingChanged();
+    void searchingChanged();
     void errorChanged();
     void budgetChanged();
 
@@ -88,6 +91,8 @@ private:
     bool m_active = false;
     bool m_hasNext = false;
     int m_page = 0;
+    /** The page the request under way asked for. */
+    int m_requestedPage = 0;
     QString m_error;
     QPointer<QNetworkReply> m_reply;
     QList<GifResult> m_results;
