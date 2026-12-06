@@ -4,8 +4,8 @@ import org.kde.kirigami as Kirigami
 
 // The selected tile's whole image, floating above the grid. A tile shows a cropped fill; this
 // grows out of it to the image's own shape, and is the only place a GIF or a video plays, so a
-// folder full of them costs nothing at rest. Nothing here takes the mouse except the star, so
-// hovering and clicking still reach the tiles underneath.
+// folder full of them costs nothing at rest. While the pointer is inside the preview it belongs
+// to the preview, so the tiles it covers do not take the selection from under it.
 Item {
     id: preview
 
@@ -142,6 +142,15 @@ Item {
             color: "transparent"
             border.width: 2
             border.color: Kirigami.Theme.highlightColor
+        }
+
+        // Without this the pointer would select every tile it crosses on its way to the star.
+        // Outside the preview the grid has the pointer again; the wheel scrolls it from anywhere.
+        MouseArea {
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: mouse => preview.tile.chosen(mouse.modifiers)
         }
 
         // The preview covers the tile's own star, so it carries one in the same corner.
