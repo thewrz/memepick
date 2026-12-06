@@ -9,6 +9,10 @@ if [ "${1:-}" = "--inside" ]; then
     shift
     out="$1"
     shift
+    # What the session bus starts on demand (the desktop portal, the wallet) gets its environment
+    # from the bus, not from here. Without this it has no display at all and the app's portal
+    # requests go unanswered.
+    dbus-update-activation-environment WAYLAND_DISPLAY
     # Qt logs to the journal when stderr is not a terminal; force it into the log file instead.
     QT_FORCE_STDERR_LOGGING=1 "$MEMEPICK_BIN" "$@" >"$out.log" 2>&1 &
     app=$!
@@ -30,6 +34,8 @@ trap 'rm -rf "$XDG_STATE_HOME"' EXIT
 export KWIN_WAYLAND_NO_PERMISSION_CHECKS=1 KWIN_SCREENSHOT_NO_PERMISSION_CHECKS=1
 
 inner="$0 --inside $out $*"
-timeout 60 dbus-run-session -- kwin_wayland --virtual --width 1600 --height 1000 --no-lockscreen \
+# The real display is kept from the throwaway bus. A bus that inherits it hands it to the portal
+# it starts, and the app's remote-desktop request and its dialogs then reach the real desktop.
+env -u WAYLAND_DISPLAY -u WAYLAND_SOCKET -u DISPLAY timeout 60 dbus-run-session -- kwin_wayland --virtual --width 1600 --height 1000 --no-lockscreen \
     --socket "wayland-memepick-$$" --exit-with-session "$inner" >"$out.kwin.log" 2>&1 </dev/null
 echo "$out"
