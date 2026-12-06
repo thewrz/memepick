@@ -15,6 +15,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- The selected image is shown whole. Tiles crop every image to the same shape, which cut the top
+  and bottom off tall memes; the hovered or selected tile now grows into a preview at the image's
+  own shape, floating over the grid. It grows away from whichever edges of the grid the tile
+  touches. The first result gets its preview once typing has paused, so it does not cover results
+  that are still changing. GIFs and videos play in the preview instead of in the tile.
 - An online GIF can also be pasted as a video (a small silent MP4), for apps that reduce a GIF
   file to a single frame, or as its link. The settings choose which form `Enter` pastes;
   `Shift+Enter` and `Ctrl+Enter` paste the other two. GIFs starred earlier have to be starred

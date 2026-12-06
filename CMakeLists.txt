@@ -38,8 +38,10 @@ add_library(memepickcore STATIC
     src/klipy.cpp
     src/networkfailure.cpp
     src/observedmimedata.cpp
+    src/previewgeometry.cpp
     src/releasewait.cpp
     src/requestbudget.cpp
+    src/searchsettle.cpp
 )
 target_include_directories(memepickcore PUBLIC src)
 target_link_libraries(memepickcore PUBLIC Qt6::Gui Qt6::Network KF6::CoreAddons PRIVATE KF6::FileMetaData)
@@ -52,4 +54,9 @@ if(BUILD_TESTING)
     target_link_libraries(test_core PRIVATE memepickcore Qt6::Test KF6::FileMetaData)
     add_test(NAME core COMMAND test_core)
     set_tests_properties(core PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+    add_executable(test_preview tests/test_preview.cpp)
+    target_link_libraries(test_preview PRIVATE memepickcore Qt6::Test)
+    add_test(NAME preview COMMAND test_preview)
+    set_tests_properties(preview PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 endif()

@@ -23,6 +23,7 @@ qt_add_qml_module(memepick
         GifGrid.qml
         Main.qml
         MediaGrid.qml
+        MediaPreview.qml
         SettingsWindow.qml
         StarButton.qml
         VideoPreview.qml

@@ -5,6 +5,8 @@
 #include "mediaitem.h"
 
 #include <QObject>
+#include <QRectF>
+#include <QSizeF>
 #include <optional>
 
 class EmojiModel;
@@ -15,6 +17,7 @@ class MediaModel;
 class ObservedMimeData;
 class PortalPaste;
 class ReleaseWait;
+class SearchSettle;
 
 /** What the overlay talks to: open/close state, the active mode and query, and the pick-and-paste action. */
 class Picker : public QObject
@@ -32,6 +35,8 @@ class Picker : public QObject
     Q_PROPERTY(QStringList modes READ modes CONSTANT)
     Q_PROPERTY(QString mode READ mode WRITE setMode NOTIFY modeChanged)
     Q_PROPERTY(QString query READ query WRITE setQuery NOTIFY queryChanged)
+    /** True once typing has paused and the results for the query are in; the first result's preview waits for it. */
+    Q_PROPERTY(bool searchSettled READ isSearchSettled NOTIFY searchSettledChanged)
     /** Changes whenever anything is starred or unstarred; bind to it to re-ask isFavorite(). */
     Q_PROPERTY(int favoritesRevision READ favoritesRevision NOTIFY favoritesChanged)
 
@@ -59,6 +64,9 @@ public:
     /** The typed query; it applies to every mode, so switching mode keeps what was typed. */
     QString query() const;
     void setQuery(const QString &query);
+    bool isSearchSettled() const;
+    /** Where the uncropped preview of the tile at @p tile goes; see PreviewGeometry::place(). */
+    Q_INVOKABLE QRectF previewRect(const QRectF &tile, const QSizeF &source, const QRectF &bounds) const;
 
     /** Opens the overlay in @p mode with an empty query; an unknown mode opens the first one. */
     void show(const QString &mode = QString());
@@ -97,11 +105,13 @@ Q_SIGNALS:
     void noticeChanged();
     void modeChanged();
     void queryChanged();
+    void searchSettledChanged();
     void favoritesChanged();
 
 private:
     void setOpen(bool open);
     void setNotice(const QString &notice);
+    void updateSearchBusy();
 
     void copyAndPaste(ObservedMimeData *contents);
     void chooseFavorite(const Favorite &favorite, Qt::KeyboardModifiers modifiers);
@@ -121,6 +131,7 @@ private:
     GifFetcher *m_fetcher;
     /** Holds the close-and-paste back while a pick's Shift or Ctrl is still down. */
     ReleaseWait *m_release;
+    SearchSettle *m_settle;
     GifPaste::Form m_gifForm;
     /** The GIF being downloaded for a paste, the query it was found with, and what it will be pasted as. */
     struct PendingGif {

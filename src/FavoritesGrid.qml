@@ -12,6 +12,9 @@ GridView {
     // Nothing plays or scrolls its caption unless this grid is actually on screen.
     readonly property bool live: visible && picker.open
 
+    /** A tile was selected by pointing at it, rather than by being the first result. */
+    signal handPicked
+
     clip: true
     cellWidth: Math.floor(width / columns)
     cellHeight: Math.round(cellWidth * 0.78) + captionMetrics.height + Kirigami.Units.smallSpacing
@@ -29,7 +32,10 @@ GridView {
                 height: grid.cellHeight
                 current: GridView.isCurrentItem && grid.live
                 starred: true
-                onHovered: grid.currentIndex = index
+                onHovered: {
+                    grid.currentIndex = index;
+                    grid.handPicked();
+                }
                 onChosen: modifiers => picker.choose(index, modifiers)
                 onStarToggled: picker.toggleFavorite(index)
             }
@@ -46,7 +52,10 @@ GridView {
                 current: GridView.isCurrentItem && grid.live
                 starred: true
                 playSource: play
-                onHovered: grid.currentIndex = index
+                onHovered: {
+                    grid.currentIndex = index;
+                    grid.handPicked();
+                }
                 onChosen: modifiers => picker.choose(index, modifiers)
                 onStarToggled: picker.toggleFavorite(index)
             }
@@ -60,7 +69,10 @@ GridView {
                 height: grid.cellHeight
                 current: GridView.isCurrentItem && grid.live
                 starred: true
-                onHovered: grid.currentIndex = index
+                onHovered: {
+                    grid.currentIndex = index;
+                    grid.handPicked();
+                }
                 onChosen: picker.choose(index, Qt.NoModifier)
                 onStarToggled: picker.toggleFavorite(index)
             }

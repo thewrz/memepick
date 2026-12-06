@@ -10,6 +10,9 @@ GridView {
     // Nothing plays or scrolls its caption unless this grid is actually on screen.
     readonly property bool live: visible && picker.open
 
+    /** A tile was selected by pointing at it, rather than by being the first result. */
+    signal handPicked
+
     clip: true
     cellWidth: Math.floor(width / columns)
     cellHeight: Math.round(cellWidth * 0.78) + captionMetrics.height + Kirigami.Units.smallSpacing
@@ -25,7 +28,10 @@ GridView {
         current: GridView.isCurrentItem && grid.live
         starred: picker.favoritesRevision >= 0 && picker.isFavorite("media", path)
         onStarToggled: picker.toggleFavorite(index)
-        onHovered: grid.currentIndex = index
+        onHovered: {
+            grid.currentIndex = index;
+            grid.handPicked();
+        }
         onChosen: modifiers => picker.choose(index, modifiers)
     }
 

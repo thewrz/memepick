@@ -35,6 +35,8 @@ GifModel::GifModel(const QString &key, QObject *parent)
     m_network.setTransferTimeout(requestTimeout);
     m_typingPause.setSingleShot(true);
     connect(&m_typingPause, &QTimer::timeout, this, &GifModel::refreshIfStale);
+    connect(&m_typingPause, &QTimer::timeout, this, &GifModel::searchingChanged);
+    connect(this, &GifModel::loadingChanged, this, &GifModel::searchingChanged);
 }
 
 int GifModel::rowCount(const QModelIndex &parent) const
@@ -89,6 +91,11 @@ bool GifModel::isLoading() const
     return m_reply;
 }
 
+bool GifModel::isSearching() const
+{
+    return m_typingPause.isActive() || (m_reply && m_requestedPage == 1);
+}
+
 QString GifModel::error() const
 {
     return m_error;
@@ -121,6 +128,7 @@ void GifModel::setQuery(const QString &query)
     m_query = Klipy::effectiveQuery(query);
     if (m_active) {
         m_typingPause.start(Klipy::typingPause(m_query));
+        Q_EMIT searchingChanged();
     }
 }
 
@@ -133,6 +141,7 @@ void GifModel::setActive(bool active)
         refreshIfStale();
     } else {
         m_typingPause.stop();
+        Q_EMIT searchingChanged();
     }
 }
 
@@ -189,6 +198,7 @@ void GifModel::request(int page)
 
     QNetworkReply *reply = m_network.get(QNetworkRequest(Klipy::requestUrl(m_key, query, page)));
     m_reply = reply;
+    m_requestedPage = page;
     Q_EMIT loadingChanged();
     connect(reply, &QNetworkReply::finished, this, [this, reply, page, query] {
         reply->deleteLater();
