@@ -39,6 +39,8 @@ const QString favoritesMode = QStringLiteral("favorites");
 const QString mediaType = QStringLiteral("media");
 const QString emojiType = QStringLiteral("emoji");
 const QString gifType = QStringLiteral("gif");
+/** Set in the environment to leave the paste permission un-asked until something is picked. */
+constexpr auto skipPasteSetup = "MEMEPICK_SKIP_PASTE_SETUP";
 
 bool isModifierHeld()
 {
@@ -81,7 +83,11 @@ Picker::Picker(MediaModel *media, GifModel *gifs, EmojiModel *emoji, FavoritesMo
         m_pendingGif.reset();
         setNotice(tr("It could not be downloaded: %1.").arg(reason));
     });
-    m_paste->prepare();
+    // Asked for up front so the first pick pastes without a wait. A screenshot or test run never
+    // picks anything, and a permission dialog would take the keyboard from the overlay it is after.
+    if (!qEnvironmentVariableIsSet(skipPasteSetup)) {
+        m_paste->prepare();
+    }
 }
 
 bool Picker::isOpen() const
