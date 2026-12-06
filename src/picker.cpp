@@ -32,8 +32,6 @@ namespace
 constexpr auto focusReturnDelay = 120ms;
 /** How long a pick waits for Shift or Ctrl to be let go before pasting anyway. */
 constexpr auto releasePatience = 2s;
-/** Set in the environment to leave the paste permission un-asked until something is picked. */
-constexpr auto skipPasteSetup = "MEMEPICK_SKIP_PASTE_SETUP";
 const QString localMode = QStringLiteral("local");
 const QString gifMode = QStringLiteral("gif");
 const QString emojiMode = QStringLiteral("emoji");
@@ -41,6 +39,8 @@ const QString favoritesMode = QStringLiteral("favorites");
 const QString mediaType = QStringLiteral("media");
 const QString emojiType = QStringLiteral("emoji");
 const QString gifType = QStringLiteral("gif");
+/** Set in the environment to leave the paste permission un-asked until something is picked. */
+constexpr auto skipPasteSetup = "MEMEPICK_SKIP_PASTE_SETUP";
 
 bool isModifierHeld()
 {
