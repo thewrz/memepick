@@ -186,6 +186,10 @@ so nothing appears on your desktop. It sets `MEMEPICK_SKIP_PASTE_SETUP=1`, which
 asking for the paste permission at startup: nothing is picked in a capture, and the permission
 dialog would take the keyboard away from the picker.
 
+The tests need no display. `tests/test_*.cpp` cover the C++; every `tests/qml/tst_*.qml` is a
+[Qt Quick Test](https://doc.qt.io/qt-6/qtquicktest-index.html) case that drives the QML in `src`
+with a pointer, run by `tests/test_qml.cpp`.
+
 Versions follow [Semantic Versioning](https://semver.org); see [CHANGELOG.md](CHANGELOG.md).
 
 ## License

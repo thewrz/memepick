@@ -10,7 +10,7 @@ find_package(ECM 6.0 REQUIRED NO_MODULE)
 list(APPEND CMAKE_MODULE_PATH ${ECM_MODULE_PATH})
 include(KDEInstallDirs)
 
-find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Widgets Qml Quick QuickControls2 DBus Concurrent Network Test)
+find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Widgets Qml Quick QuickControls2 DBus Concurrent Network Test QuickTest)
 find_package(KF6 6.0 REQUIRED COMPONENTS CoreAddons Config DBusAddons FileMetaData KIO)
 
 # Used only from QML, so there is nothing to link against, but a missing module should fail at
@@ -59,4 +59,12 @@ if(BUILD_TESTING)
     target_link_libraries(test_preview PRIVATE memepickcore Qt6::Test)
     add_test(NAME preview COMMAND test_preview)
     set_tests_properties(preview PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+    # Runs every tests/qml/tst_*.qml against the QML in src, read from the source tree.
+    ecm_find_qmlmodule(QtTest REQUIRED)
+    add_executable(test_qml tests/test_qml.cpp)
+    target_compile_definitions(test_qml PRIVATE QUICK_TEST_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/qml")
+    target_link_libraries(test_qml PRIVATE memepickcore Qt6::Qml Qt6::QuickTest)
+    add_test(NAME qml COMMAND test_qml)
+    set_tests_properties(qml PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 endif()
