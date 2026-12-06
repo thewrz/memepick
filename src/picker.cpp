@@ -32,6 +32,8 @@ namespace
 constexpr auto focusReturnDelay = 120ms;
 /** How long a pick waits for Shift or Ctrl to be let go before pasting anyway. */
 constexpr auto releasePatience = 2s;
+/** Set in the environment to leave the paste permission un-asked until something is picked. */
+constexpr auto skipPasteSetup = "MEMEPICK_SKIP_PASTE_SETUP";
 const QString localMode = QStringLiteral("local");
 const QString gifMode = QStringLiteral("gif");
 const QString emojiMode = QStringLiteral("emoji");
@@ -81,7 +83,11 @@ Picker::Picker(MediaModel *media, GifModel *gifs, EmojiModel *emoji, FavoritesMo
         m_pendingGif.reset();
         setNotice(tr("It could not be downloaded: %1.").arg(reason));
     });
-    m_paste->prepare();
+    // Asked for up front so the first pick pastes without a wait. A screenshot or test run never
+    // picks anything, and a permission dialog would take the keyboard from the overlay it is after.
+    if (!qEnvironmentVariableIsSet(skipPasteSetup)) {
+        m_paste->prepare();
+    }
 }
 
 bool Picker::isOpen() const

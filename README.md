@@ -181,7 +181,9 @@ scripts/capture-overlay.sh /tmp/shot.png --mode emoji   # render in a headless K
 ```
 
 The capture script runs the built binary in an isolated, headless KWin with its own D-Bus session,
-so nothing appears on your desktop.
+so nothing appears on your desktop. It sets `MEMEPICK_SKIP_PASTE_SETUP=1`, which stops memepick
+asking for the paste permission at startup: nothing is picked in a capture, and the permission
+dialog would take the keyboard away from the picker.
 
 Versions follow [Semantic Versioning](https://semver.org); see [CHANGELOG.md](CHANGELOG.md).
 
