@@ -26,6 +26,7 @@ opensuse-tumbleweed)
         gcc-c++ cmake ninja kf6-extra-cmake-modules \
         qt6-base-devel qt6-declarative-devel qt6-multimedia-devel qt6-concurrent-devel \
         qt6-widgets-devel qt6-dbus-devel qt6-network-devel qt6-test-devel qt6-quickcontrols2-devel \
+        qt6-quicktest-devel \
         kf6-kcoreaddons-devel kf6-kconfig-devel kf6-kdbusaddons-devel kf6-kio-devel \
         kf6-kfilemetadata-devel kf6-kirigami-imports layer-shell-qt6-imports
     ;;
@@ -38,7 +39,7 @@ debian | ubuntu)
         libkf6filemetadata-dev \
         qml6-module-org-kde-kirigami qml6-module-org-kde-layershell \
         qml6-module-qtquick-effects qml6-module-qtquick-dialogs qml6-module-qt-labs-qmlmodels \
-        qml6-module-qtmultimedia
+        qml6-module-qtmultimedia qml6-module-qttest
     ;;
 *)
     echo "install-build-deps.sh: no package list for '$ID' yet; see README for what is needed" >&2

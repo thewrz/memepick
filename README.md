@@ -184,6 +184,10 @@ scripts/capture-overlay.sh /tmp/shot.png --mode emoji   # render in a headless K
 The capture script runs the built binary in an isolated, headless KWin with its own D-Bus session,
 so nothing appears on your desktop.
 
+The tests need no display. `tests/test_*.cpp` cover the C++; every `tests/qml/tst_*.qml` is a
+[Qt Quick Test](https://doc.qt.io/qt-6/qtquicktest-index.html) case that drives the QML in `src`
+with a pointer, run by `tests/test_qml.cpp`.
+
 Versions follow [Semantic Versioning](https://semver.org); see [CHANGELOG.md](CHANGELOG.md).
 
 ## License
