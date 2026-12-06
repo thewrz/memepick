@@ -54,6 +54,13 @@
     <control>pointing</control>
   </supports>
   <releases>
+    <release version="1.1.0" date="2026-12-06">
+      <description>
+        <p>The selected image is shown whole in a preview floating over the grid, instead of cropped to the tile.</p>
+        <p>An online GIF is pasted as a file, so it arrives animated, and can also be pasted as a video or as its link.</p>
+        <p>A pick made with Shift held is pasted once Shift is let go.</p>
+      </description>
+    </release>
     <release version="1.0.2" date="2026-12-03">
       <description>
         <p>Renamed and newly added files show up, with their thumbnails, without reopening the picker.</p>
