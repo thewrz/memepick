@@ -58,7 +58,7 @@ std::chrono::milliseconds Klipy::typingPause(const QString &query)
     return !query.isEmpty() && query.size() <= longestShortQuery ? 1200ms : 500ms;
 }
 
-QUrl Klipy::requestUrl(const QString &key, const QString &query, int page)
+QUrl Klipy::requestUrl(const QString &key, const QString &query, int page, ContentFilter filter)
 {
     const QString trimmed = query.trimmed();
     QUrl url(apiRoot + QString::fromLatin1(QUrl::toPercentEncoding(key)) + (trimmed.isEmpty() ? QStringLiteral("/gifs/trending") : QStringLiteral("/gifs/search")));
@@ -68,6 +68,9 @@ QUrl Klipy::requestUrl(const QString &key, const QString &query, int page)
     }
     parameters.addQueryItem(QStringLiteral("page"), QString::number(page));
     parameters.addQueryItem(QStringLiteral("per_page"), QString::number(perPage));
+    if (filter == ContentFilter::Off) {
+        parameters.addQueryItem(QStringLiteral("content_filter"), QStringLiteral("off"));
+    }
     url.setQuery(parameters);
     return url;
 }

@@ -356,6 +356,19 @@ private Q_SLOTS:
         QCOMPARE(Klipy::shareUrl(QStringLiteral("KEY"), QStringLiteral("hello-hi-662")).path(), QStringLiteral("/api/v1/KEY/gifs/share/hello-hi-662"));
     }
 
+    void klipyUnfilteredRequestsTurnTheContentFilterOff()
+    {
+        // Left out, KLIPY applies its own default filter level; "off" is the only way to lift it.
+        const QUrl search = Klipy::requestUrl(QStringLiteral("KEY"), QStringLiteral("cat"), 1, Klipy::ContentFilter::Off);
+        QCOMPARE(search.query(), QStringLiteral("q=cat&page=1&per_page=50&content_filter=off"));
+
+        const QUrl trending = Klipy::requestUrl(QStringLiteral("KEY"), QString(), 1, Klipy::ContentFilter::Off);
+        QCOMPARE(trending.query(), QStringLiteral("page=1&per_page=50&content_filter=off"));
+
+        const QUrl filtered = Klipy::requestUrl(QStringLiteral("KEY"), QStringLiteral("cat"), 1, Klipy::ContentFilter::ServiceDefault);
+        QCOMPARE(filtered.query(), QStringLiteral("q=cat&page=1&per_page=50"));
+    }
+
     void klipyResponseBecomesResults()
     {
         // The envelope and field names documented at docs.klipy.com/gifs-api/gifs-trending-api.

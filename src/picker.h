@@ -30,6 +30,8 @@ class Picker : public QObject
     Q_PROPERTY(QString gifForm READ gifForm WRITE setGifForm NOTIFY gifFormChanged)
     /** The forms as Enter, Shift+Enter and Ctrl+Enter paste them, for the key hints. */
     Q_PROPERTY(QStringList gifFormOrder READ gifFormOrder NOTIFY gifFormChanged)
+    /** Whether GIF search shows NSFW results, with KLIPY's content filter off. */
+    Q_PROPERTY(bool gifUnfiltered READ isGifUnfiltered WRITE setGifUnfiltered NOTIFY gifUnfilteredChanged)
     Q_PROPERTY(QString configFile READ configFile CONSTANT)
     Q_PROPERTY(QString notice READ notice NOTIFY noticeChanged)
     Q_PROPERTY(QStringList modes READ modes CONSTANT)
@@ -53,6 +55,8 @@ public:
     QString gifForm() const;
     void setGifForm(const QString &form);
     QStringList gifFormOrder() const;
+    bool isGifUnfiltered() const;
+    void setGifUnfiltered(bool unfiltered);
     QString configFile() const;
     /** The last problem worth telling the user about; empty when there is none. */
     QString notice() const;
@@ -101,6 +105,7 @@ Q_SIGNALS:
     void directoriesChanged();
     void gifKeyChanged();
     void gifFormChanged();
+    void gifUnfilteredChanged();
     void settingsRequested();
     void noticeChanged();
     void modeChanged();
@@ -133,6 +138,7 @@ private:
     ReleaseWait *m_release;
     SearchSettle *m_settle;
     GifPaste::Form m_gifForm;
+    bool m_gifUnfiltered;
     /** The GIF being downloaded for a paste, the query it was found with, and what it will be pasted as. */
     struct PendingGif {
         QString slug;

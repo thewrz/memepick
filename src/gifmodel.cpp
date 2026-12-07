@@ -123,6 +123,18 @@ void GifModel::setKey(const QString &key)
     refreshIfStale();
 }
 
+void GifModel::setContentFilter(Klipy::ContentFilter filter)
+{
+    if (filter == m_contentFilter) {
+        return;
+    }
+    m_contentFilter = filter;
+    // Remembered answers were filtered at the old level and would keep showing it for an hour.
+    m_answered = false;
+    m_answers.clear();
+    refreshIfStale();
+}
+
 void GifModel::setQuery(const QString &query)
 {
     m_query = Klipy::effectiveQuery(query);
@@ -196,7 +208,7 @@ void GifModel::request(int page)
         return;
     }
 
-    QNetworkReply *reply = m_network.get(QNetworkRequest(Klipy::requestUrl(m_key, query, page)));
+    QNetworkReply *reply = m_network.get(QNetworkRequest(Klipy::requestUrl(m_key, query, page, m_contentFilter)));
     m_reply = reply;
     m_requestedPage = page;
     Q_EMIT loadingChanged();

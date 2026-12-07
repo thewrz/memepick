@@ -13,10 +13,13 @@ void setDirectories(const QStringList &directories);
 QString configFilePath();
 QString restoreToken();
 void setRestoreToken(const QString &token);
-/** The KLIPY API key. Kept with the state, not the settings, so it never rides along in synced dotfiles. */
 /** The form an online GIF is pasted in on a plain Enter: "gif", "video" or "link". */
 QString gifForm();
 void setGifForm(const QString &form);
+/** Whether GIF search turns KLIPY's content filter off and shows NSFW results. Off until chosen. */
+bool gifUnfiltered();
+void setGifUnfiltered(bool unfiltered);
+/** The KLIPY API key. Kept with the state, not the settings, so it never rides along in synced dotfiles. */
 QString gifKey();
 void setGifKey(const QString &key);
 }
