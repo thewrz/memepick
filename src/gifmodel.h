@@ -53,6 +53,8 @@ public:
     int requestLimit() const;
 
     void setKey(const QString &key);
+    /** The filter level searches ask for. Changing it forgets every remembered answer. */
+    void setContentFilter(Klipy::ContentFilter filter);
     void setQuery(const QString &query);
     /** Whether the GIF mode is on screen; nothing is requested while it is not. */
     void setActive(bool active);
@@ -84,6 +86,7 @@ private:
     QNetworkAccessManager m_network;
     QTimer m_typingPause;
     QString m_key;
+    Klipy::ContentFilter m_contentFilter = Klipy::ContentFilter::ServiceDefault;
     QString m_query;
     /** The query the current results answer, once there has been a response at all. */
     QString m_shownQuery;

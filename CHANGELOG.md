@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- A "Show NSFW GIFs" checkbox in the settings turns KLIPY's content filter off for GIF search
+  and trending (`GifUnfiltered` in `memepickrc`). Off by default, which keeps KLIPY's own
+  filtering; changing it drops the remembered results so the next search reflects it at once.
+
 ## [1.1.0] - 2026-12-06
 
 ### Changed

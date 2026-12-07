@@ -193,6 +193,20 @@ QQC2.ApplicationWindow {
             text: qsTr("Apps that keep an attachment as the file it is show a GIF file animated. Apps that turn every image into a photo keep a single frame, and only show motion in a video. Shift+Enter and Ctrl+Enter paste the other two forms.")
         }
 
+        QQC2.CheckBox {
+            Layout.fillWidth: true
+            text: qsTr("Show NSFW GIFs")
+            checked: picker.gifUnfiltered
+            onToggled: picker.gifUnfiltered = checked
+        }
+
+        QQC2.Label {
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+            color: Kirigami.Theme.disabledTextColor
+            text: qsTr("Turns KLIPY's content filter off, so searches can return adult results.")
+        }
+
         Kirigami.Separator {
             Layout.fillWidth: true
         }

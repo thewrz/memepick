@@ -65,6 +65,18 @@ void Settings::setGifForm(const QString &form)
     group.sync();
 }
 
+bool Settings::gifUnfiltered()
+{
+    return general().readEntry("GifUnfiltered", false);
+}
+
+void Settings::setGifUnfiltered(bool unfiltered)
+{
+    KConfigGroup group = general();
+    group.writeEntry("GifUnfiltered", unfiltered);
+    group.sync();
+}
+
 QString Settings::gifKey()
 {
     return KSharedConfig::openStateConfig()->group(QStringLiteral("Gif")).readEntry("KlipyKey", QString());

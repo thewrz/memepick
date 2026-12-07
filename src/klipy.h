@@ -46,8 +46,17 @@ QString effectiveQuery(const QString &typed);
  */
 std::chrono::milliseconds typingPause(const QString &query);
 
+/**
+ * KLIPY's content_filter levels that memepick uses. Left out, the service applies its own default
+ * level, which already hides adult results; Off lifts that filter entirely.
+ */
+enum class ContentFilter {
+    ServiceDefault,
+    Off,
+};
+
 /** Search for @p query, or what is trending when it is empty. Pages start at 1. */
-QUrl requestUrl(const QString &key, const QString &query, int page);
+QUrl requestUrl(const QString &key, const QString &query, int page, ContentFilter filter = ContentFilter::ServiceDefault);
 /** Where a POST tells KLIPY that a GIF was sent, as their integration guide asks. */
 QUrl shareUrl(const QString &key, const QString &slug);
 

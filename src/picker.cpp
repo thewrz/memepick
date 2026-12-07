@@ -56,6 +56,11 @@ QString gifPasteDirectory()
 {
     return QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + QStringLiteral("/gif-paste");
 }
+
+Klipy::ContentFilter contentFilter(bool unfiltered)
+{
+    return unfiltered ? Klipy::ContentFilter::Off : Klipy::ContentFilter::ServiceDefault;
+}
 }
 
 Picker::Picker(MediaModel *media, GifModel *gifs, EmojiModel *emoji, FavoritesModel *favorites, QObject *parent)
@@ -70,8 +75,10 @@ Picker::Picker(MediaModel *media, GifModel *gifs, EmojiModel *emoji, FavoritesMo
     , m_release(new ReleaseWait(isModifierHeld, releasePatience, this))
     , m_settle(new SearchSettle(this))
     , m_gifForm(GifPaste::formFromName(Settings::gifForm()))
+    , m_gifUnfiltered(Settings::gifUnfiltered())
 {
     m_model->setDirectories(Settings::directories());
+    m_gifs->setContentFilter(contentFilter(m_gifUnfiltered));
     connect(m_paste, &PortalPaste::restoreTokenChanged, this, &Settings::setRestoreToken);
     connect(m_settle, &SearchSettle::settledChanged, this, &Picker::searchSettledChanged);
     connect(m_gifs, &GifModel::searchingChanged, this, &Picker::updateSearchBusy);
@@ -153,6 +160,22 @@ void Picker::setGifForm(const QString &form)
     m_gifForm = chosen;
     Settings::setGifForm(GifPaste::formName(chosen));
     Q_EMIT gifFormChanged();
+}
+
+bool Picker::isGifUnfiltered() const
+{
+    return m_gifUnfiltered;
+}
+
+void Picker::setGifUnfiltered(bool unfiltered)
+{
+    if (unfiltered == m_gifUnfiltered) {
+        return;
+    }
+    m_gifUnfiltered = unfiltered;
+    Settings::setGifUnfiltered(unfiltered);
+    m_gifs->setContentFilter(contentFilter(unfiltered));
+    Q_EMIT gifUnfilteredChanged();
 }
 
 QStringList Picker::gifFormOrder() const
