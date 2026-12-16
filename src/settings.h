@@ -16,6 +16,9 @@ void setRestoreToken(const QString &token);
 /** The form an online GIF is pasted in on a plain Enter: "gif", "video" or "link". */
 QString gifForm();
 void setGifForm(const QString &form);
+/** How a pick is pasted: "kwin", "portal" or "manual". */
+QString pasteMethod();
+void setPasteMethod(const QString &method);
 /** Whether GIF search turns KLIPY's content filter off and shows NSFW results. Off until chosen. */
 bool gifUnfiltered();
 void setGifUnfiltered(bool unfiltered);

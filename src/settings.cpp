@@ -76,6 +76,18 @@ void Settings::setGifForm(const QString &form)
     save(group);
 }
 
+QString Settings::pasteMethod()
+{
+    return general().readEntry("PasteMethod", QStringLiteral("kwin"));
+}
+
+void Settings::setPasteMethod(const QString &method)
+{
+    KConfigGroup group = general();
+    group.writeEntry("PasteMethod", method);
+    save(group);
+}
+
 bool Settings::gifUnfiltered()
 {
     return general().readEntry("GifUnfiltered", false);

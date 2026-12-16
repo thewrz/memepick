@@ -5,10 +5,11 @@
 #include "favoritesmodel.h"
 #include "giffetcher.h"
 #include "gifmodel.h"
+#include "kwinpaste.h"
 #include "logging.h"
 #include "mediaindex.h"
 #include "mediamodel.h"
-#include "portalpaste.h"
+#include "paster.h"
 #include "previewgeometry.h"
 #include "releasewait.h"
 #include "searchsettle.h"
@@ -70,7 +71,7 @@ Picker::Picker(MediaModel *media, GifModel *gifs, EmojiModel *emoji, FavoritesMo
     , m_emoji(emoji)
     , m_favorites(favorites)
     , m_mode(localMode)
-    , m_paste(new PortalPaste(Settings::restoreToken(), this))
+    , m_paste(new Paster(pasteMethodFromName(Settings::pasteMethod()), Settings::restoreToken(), this))
     , m_fetcher(new GifFetcher(gifPasteDirectory(), {}, this))
     , m_release(new ReleaseWait(isModifierHeld, releasePatience, this))
     , m_settle(new SearchSettle(this))
@@ -79,10 +80,10 @@ Picker::Picker(MediaModel *media, GifModel *gifs, EmojiModel *emoji, FavoritesMo
 {
     m_model->setDirectories(Settings::directories());
     m_gifs->setContentFilter(contentFilter(m_gifUnfiltered));
-    connect(m_paste, &PortalPaste::restoreTokenChanged, this, &Settings::setRestoreToken);
+    connect(m_paste, &Paster::restoreTokenChanged, this, &Settings::setRestoreToken);
     connect(m_settle, &SearchSettle::settledChanged, this, &Picker::searchSettledChanged);
     connect(m_gifs, &GifModel::searchingChanged, this, &Picker::updateSearchBusy);
-    connect(m_paste, &PortalPaste::failed, this, [this](const QString &reason) {
+    connect(m_paste, &Paster::failed, this, [this](const QString &reason) {
         setNotice(tr("Copied, but not pasted: %1").arg(reason));
     });
     connect(m_favorites, &FavoritesModel::changed, this, [this] {
@@ -185,6 +186,27 @@ QStringList Picker::gifFormOrder() const
         names.append(GifPaste::formName(form));
     }
     return names;
+}
+
+QString Picker::pasteMethod() const
+{
+    return pasteMethodName(m_paste->method());
+}
+
+void Picker::setPasteMethod(const QString &method)
+{
+    const PasteMethod chosen = pasteMethodFromName(method);
+    if (chosen == m_paste->method()) {
+        return;
+    }
+    Settings::setPasteMethod(pasteMethodName(chosen));
+    m_paste->setMethod(chosen);
+    Q_EMIT pasteMethodChanged();
+}
+
+bool Picker::isKWinPasteAvailable() const
+{
+    return KWinPaste::isAvailable();
 }
 
 QString Picker::configFile() const
@@ -429,7 +451,7 @@ void Picker::copyAndPaste(ObservedMimeData *contents)
     // arrive as Ctrl+V, not Ctrl+Shift+V, and only this window hears about the release.
     m_release->then([this] {
         setOpen(false);
-        QTimer::singleShot(focusReturnDelay, m_paste, &PortalPaste::paste);
+        QTimer::singleShot(focusReturnDelay, m_paste, &Paster::paste);
     });
 }
 

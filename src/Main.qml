@@ -307,14 +307,15 @@ Window {
                 QQC2.Label {
                     color: Kirigami.Theme.disabledTextColor
                     text: {
+                        const enter = picker.pasteMethod === "manual" ? qsTr("copy") : qsTr("paste");
                         if (picker.mode === "gif") {
                             const forms = picker.gifFormOrder.map(form => root.gifFormLabels[form]);
                             return qsTr("%1/%2 searches left   ⇥ mode   ↵ %3   ⇧↵ %4   ^↵ %5   ^D star   esc close").arg(gifModel.requestsLeft).arg(gifModel.requestLimit).arg(forms[0]).arg(forms[1]).arg(forms[2]);
                         }
                         if (picker.mode === "emoji") {
-                            return qsTr("⇥ mode   ↵ paste   ^D star   esc close");
+                            return qsTr("⇥ mode   ↵ %1   ^D star   esc close").arg(enter);
                         }
-                        return qsTr("⇥ mode   ↵ paste   ⇧↵ as file   ^D star   esc close");
+                        return qsTr("⇥ mode   ↵ %1   ⇧↵ as file   ^D star   esc close").arg(enter);
                     }
                 }
 

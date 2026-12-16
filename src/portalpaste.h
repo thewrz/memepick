@@ -24,6 +24,8 @@ public:
     void prepare();
     /** Sends Ctrl+V, opening the session first when there is none. */
     void paste();
+    /** Closes the session, or gives up opening one, until the next prepare() or paste(). */
+    void release();
 
 Q_SIGNALS:
     void restoreTokenChanged(const QString &token);

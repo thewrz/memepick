@@ -75,8 +75,8 @@ equivalents of the packages listed in [scripts/install-build-deps.sh](scripts/in
 ## Settings
 
 Open the settings window from the button in the overlay's footer, the launcher entry's context
-menu, or `memepick --settings`. It manages the folders to pick from, the GIF API key and the
-shortcut.
+menu, or `memepick --settings`. It manages the folders to pick from, the GIF API key, how
+picks are pasted and the shortcut.
 
 Settings are plain text in `~/.config/memepickrc` and can be edited by hand:
 
@@ -136,8 +136,20 @@ nothing beyond that one file is stored, and each paste is still reported to thei
 ## How pasting works
 
 The pick is put on the clipboard, the overlay closes, and Ctrl+V is sent to the window that regains
-focus through the XDG RemoteDesktop portal. Plasma asks for permission once and remembers it. If
-permission is declined the pick is still on the clipboard; paste it yourself.
+focus. How it is sent is a setting (`PasteMethod` in `memepickrc`):
+
+| Setting | Ctrl+V is sent by | Permission prompt | Tray icon |
+|---|---|---|---|
+| Through KWin (`kwin`, default) | KWin, through its own typing protocol | none | none |
+| Through the desktop portal (`portal`) | the XDG RemoteDesktop portal | once | "Remote Control" while memepick runs |
+| Copy only (`manual`) | you | none | none |
+
+Where KWin is not the compositor, or does not offer the protocol, `kwin` uses the portal. The portal
+calls what it grants "remote control", but memepick asks for a keyboard only: it cannot see the
+screen, and the one thing it types is Ctrl+V. KWin lets any app that is not sandboxed type this way,
+so the `kwin` setting gives memepick nothing that other apps do not have.
+
+If the paste fails or permission is declined, the pick is still on the clipboard; paste it yourself.
 
 - Still images go on the clipboard as image data, which nearly every app accepts.
 - GIFs (local or picked online) and videos go as a file reference. Whether a GIF then stays
