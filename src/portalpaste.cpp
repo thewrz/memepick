@@ -5,6 +5,8 @@
 #include <QDBusConnection>
 #include <QDBusMessage>
 #include <QDBusPendingCallWatcher>
+#include <QDBusServiceWatcher>
+#include <QGuiApplication>
 
 #include <linux/input-event-codes.h>
 
@@ -36,6 +38,9 @@ PortalPaste::PortalPaste(const QString &restoreToken, QObject *parent)
                                           QStringLiteral("Response"),
                                           this,
                                           SLOT(onResponse(uint, QVariantMap)));
+    // A portal that exits does not close its sessions first; its bus name changing hands is the only sign.
+    auto *watcher = new QDBusServiceWatcher(portalService, QDBusConnection::sessionBus(), QDBusServiceWatcher::WatchForOwnerChange, this);
+    connect(watcher, &QDBusServiceWatcher::serviceOwnerChanged, this, &PortalPaste::onPortalOwnerChanged);
 }
 
 void PortalPaste::prepare()
@@ -43,6 +48,29 @@ void PortalPaste::prepare()
     if (m_step != Step::Idle) {
         return;
     }
+    setStep(Step::Registering);
+    // The portal keeps the permission per app ID. Qt registers the ID too, but when it gets to it
+    // depends on timing: a session opened before that belongs to nobody, one opened after it to
+    // memepick, and the restore token of the one is refused for the other with a new prompt.
+    QDBusMessage call = QDBusMessage::createMethodCall(portalService, portalPath, QStringLiteral("org.freedesktop.host.portal.Registry"), QStringLiteral("Register"));
+    call.setArguments({QGuiApplication::desktopFileName(), QVariantMap{}});
+    const int attempt = ++m_requestCount;
+    auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(call), this);
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, attempt](QDBusPendingCallWatcher *finished) {
+        finished->deleteLater();
+        if (m_step != Step::Registering || attempt != m_requestCount) {
+            return;
+        }
+        if (finished->isError()) {
+            // Qt may have been first, and older portals have no registry; a session works either way.
+            qCDebug(lcPaste) << "app ID not registered:" << finished->error().message();
+        }
+        createSession();
+    });
+}
+
+void PortalPaste::createSession()
+{
     setStep(Step::Creating);
     request(QStringLiteral("CreateSession"), {}, {{QStringLiteral("session_handle_token"), QStringLiteral("memepick")}});
 }
@@ -62,14 +90,16 @@ void PortalPaste::request(const QString &method, const QList<QVariant> &leadingA
 {
     const QString token = QStringLiteral("memepick%1").arg(++m_requestCount);
     options.insert(QStringLiteral("handle_token"), token);
-    m_pendingRequestPath = QStringLiteral("%1/request/%2/%3").arg(portalPath, senderToken(), token);
+    const QString path = QStringLiteral("%1/request/%2/%3").arg(portalPath, senderToken(), token);
+    m_pendingRequestPath = path;
 
     QDBusMessage call = QDBusMessage::createMethodCall(portalService, portalPath, remoteDesktop, method);
     call.setArguments(leadingArguments + QList<QVariant>{options});
     auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(call), this);
-    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, method](QDBusPendingCallWatcher *finished) {
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, method, path](QDBusPendingCallWatcher *finished) {
         finished->deleteLater();
-        if (finished->isError()) {
+        // A request given up on, because the portal restarted, must not fail the one that replaced it.
+        if (finished->isError() && path == m_pendingRequestPath) {
             fail(QStringLiteral("%1: %2").arg(method, finished->error().message()));
         }
     });
@@ -117,6 +147,7 @@ void PortalPaste::onResponse(uint code, const QVariantMap &results)
         }
         break;
     case Step::Idle:
+    case Step::Registering:
     case Step::Ready:
         break;
     }
@@ -125,17 +156,52 @@ void PortalPaste::onResponse(uint code, const QVariantMap &results)
 void PortalPaste::onSessionClosed()
 {
     qCWarning(lcPaste) << "the portal closed the session; the next paste will open a new one";
-    setStep(Step::Idle);
-    m_session = {};
+    loseSession(tr("The desktop portal closed the session"));
+}
+
+void PortalPaste::onPortalOwnerChanged(const QString &, const QString &oldOwner, const QString &newOwner)
+{
+    if (!oldOwner.isEmpty() && m_step != Step::Idle) {
+        qCWarning(lcPaste) << "the portal went away and took the session with it";
+        m_reopenWanted = true;
+        loseSession(tr("The desktop portal restarted"));
+    }
+    if (!newOwner.isEmpty() && m_reopenWanted) {
+        m_reopenWanted = false;
+        prepare();
+    }
 }
 
 void PortalPaste::fail(const QString &reason)
 {
     qCWarning(lcPaste).noquote() << "portal request failed:" << reason;
+    dropSession();
+    Q_EMIT failed(reason);
+}
+
+void PortalPaste::loseSession(const QString &reason)
+{
+    // Not carried over to a new session: by then another window may have the focus.
+    const bool pasteLost = m_pasteWanted || !m_strokes.isEmpty();
+    dropSession();
+    if (pasteLost) {
+        Q_EMIT failed(reason);
+    }
+}
+
+void PortalPaste::dropSession()
+{
     setStep(Step::Idle);
     m_pasteWanted = false;
+    m_strokes.clear();
+    m_pendingRequestPath.clear();
     m_session = {};
-    Q_EMIT failed(reason);
+}
+
+void PortalPaste::closeSession()
+{
+    QDBusConnection::sessionBus().send(
+        QDBusMessage::createMethodCall(portalService, m_session.path(), QStringLiteral("org.freedesktop.portal.Session"), QStringLiteral("Close")));
 }
 
 void PortalPaste::sendKeys()
@@ -145,6 +211,7 @@ void PortalPaste::sendKeys()
         qCWarning(lcPaste) << "paste requested while the previous one is still being sent; ignored";
         return;
     }
+    m_strokeRefused = false;
     // Evdev key codes are positional: this is the physical Ctrl and the key in the QWERTY "V" spot.
     m_strokes = {
         {KEY_LEFTCTRL, keyPressed},
@@ -159,7 +226,7 @@ void PortalPaste::sendKeys()
 void PortalPaste::sendNextStroke()
 {
     if (m_strokes.isEmpty()) {
-        qCInfo(lcPaste) << "Ctrl+V sent";
+        finishKeys();
         return;
     }
     const auto [key, state] = m_strokes.takeFirst();
@@ -168,9 +235,13 @@ void PortalPaste::sendNextStroke()
     // One event at a time, each acknowledged before the next: events the portal handles out of
     // order, or a release that silently fails, would leave Ctrl held down for the whole desktop.
     auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(call), this);
-    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, key, state](QDBusPendingCallWatcher *finished) {
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, key, state, session = m_session](QDBusPendingCallWatcher *finished) {
         finished->deleteLater();
+        if (session != m_session) {
+            return;
+        }
         if (finished->isError()) {
+            m_strokeRefused = true;
             qCWarning(lcPaste) << "key" << key << (state == keyPressed ? "press" : "release") << "was refused:" << finished->error().name()
                                << finished->error().message();
         } else {
@@ -181,9 +252,20 @@ void PortalPaste::sendNextStroke()
     });
 }
 
+void PortalPaste::finishKeys()
+{
+    if (!m_strokeRefused) {
+        qCInfo(lcPaste) << "Ctrl+V sent";
+        return;
+    }
+    // Whatever made the portal refuse, the session is no use any more; the next paste opens a new one.
+    closeSession();
+    fail(tr("The desktop portal refused the keystroke"));
+}
+
 void PortalPaste::setStep(Step step)
 {
-    static const char *const names[] = {"idle", "creating session", "selecting devices", "starting", "ready"};
+    static const char *const names[] = {"idle", "registering", "creating session", "selecting devices", "starting", "ready"};
     qCInfo(lcPaste) << "portal session:" << names[int(m_step)] << "->" << names[int(step)];
     m_step = step;
 }

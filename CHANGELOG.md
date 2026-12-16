@@ -18,6 +18,13 @@ All notable changes to this project are documented here. The format follows
   It uses KDE's standard form layout with a section per tab and one-line hints, the folder list
   grows with its folders (scrolling past four), and the KLIPY hint links to partner.klipy.com.
 
+### Fixed
+
+- Pasting keeps working after the desktop portal restarts, for example along with PipeWire or in
+  an upgrade. Picks were only copied from then on, until memepick itself was restarted.
+- A paste keystroke the portal refuses is reported in the picker, and the next pick opens a new
+  portal session. The log said "Ctrl+V sent" even when every key had been refused.
+
 ## [1.1.0] - 2026-12-06
 
 ### Changed
