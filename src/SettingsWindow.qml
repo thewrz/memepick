@@ -219,6 +219,20 @@ QQC2.ApplicationWindow {
                 checked: picker.gifUnfiltered
                 onToggled: picker.gifUnfiltered = checked
             }
+
+            Kirigami.Separator {
+                Kirigami.FormData.isSection: true
+                Kirigami.FormData.label: qsTr("Pasting")
+            }
+
+            PasteMethodSetting {
+                Kirigami.FormData.label: qsTr("Paste a pick:")
+                Kirigami.FormData.labelAlignment: Qt.AlignTop
+                Layout.fillWidth: true
+                method: picker.pasteMethod
+                kwinAvailable: picker.kwinPasteAvailable
+                onChosen: method => picker.pasteMethod = method
+            }
         }
 
         Kirigami.Separator {

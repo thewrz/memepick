@@ -12,8 +12,13 @@ All notable changes to this project are documented here. The format follows
   and trending (`GifUnfiltered` in `memepickrc`). Off by default, which keeps KLIPY's own
   filtering; changing it drops the remembered results so the next search reflects it at once.
 
+- A setting for how a pick is pasted: through KWin, through the desktop portal, or copy only
+  (`PasteMethod` in `memepickrc`).
+
 ### Changed
 
+- On Plasma, KWin types the paste directly instead of the desktop portal, so there is no
+  permission prompt and no "Remote Control" tray icon. Elsewhere the portal is used as before.
 - The settings window fits its content instead of cutting off the shortcut row at the bottom.
   It uses KDE's standard form layout with a section per tab and one-line hints, the folder list
   grows with its folders (scrolling past four), and the KLIPY hint links to partner.klipy.com.

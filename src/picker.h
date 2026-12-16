@@ -15,7 +15,7 @@ class GifFetcher;
 class GifModel;
 class MediaModel;
 class ObservedMimeData;
-class PortalPaste;
+class Paster;
 class ReleaseWait;
 class SearchSettle;
 
@@ -32,6 +32,10 @@ class Picker : public QObject
     Q_PROPERTY(QStringList gifFormOrder READ gifFormOrder NOTIFY gifFormChanged)
     /** Whether GIF search shows NSFW results, with KLIPY's content filter off. */
     Q_PROPERTY(bool gifUnfiltered READ isGifUnfiltered WRITE setGifUnfiltered NOTIFY gifUnfilteredChanged)
+    /** How a pick is pasted: "kwin", "portal" or "manual" (copied only). */
+    Q_PROPERTY(QString pasteMethod READ pasteMethod WRITE setPasteMethod NOTIFY pasteMethodChanged)
+    /** Whether KWin can type the paste here; asked again each time the settings are opened. */
+    Q_PROPERTY(bool kwinPasteAvailable READ isKWinPasteAvailable NOTIFY settingsRequested)
     Q_PROPERTY(QString configFile READ configFile CONSTANT)
     Q_PROPERTY(QString notice READ notice NOTIFY noticeChanged)
     Q_PROPERTY(QStringList modes READ modes CONSTANT)
@@ -57,6 +61,9 @@ public:
     QStringList gifFormOrder() const;
     bool isGifUnfiltered() const;
     void setGifUnfiltered(bool unfiltered);
+    QString pasteMethod() const;
+    void setPasteMethod(const QString &method);
+    bool isKWinPasteAvailable() const;
     QString configFile() const;
     /** The last problem worth telling the user about; empty when there is none. */
     QString notice() const;
@@ -83,8 +90,8 @@ public:
      */
     Q_INVOKABLE void overlayClosedExternally();
     /**
-     * Copies the active mode's item at @p row, closes the overlay and pastes into the window
-     * behind it. @p modifiers are the keys held (Qt::KeyboardModifiers): Shift pastes a local
+     * Copies the active mode's item at @p row, closes the overlay and, unless the paste method is
+     * "manual", pastes into the window behind it. @p modifiers are the keys held (Qt::KeyboardModifiers): Shift pastes a local
      * file as a file reference instead of image data; for an online GIF, Shift and Ctrl paste
      * the second and third of gifFormOrder().
      */
@@ -106,6 +113,7 @@ Q_SIGNALS:
     void gifKeyChanged();
     void gifFormChanged();
     void gifUnfilteredChanged();
+    void pasteMethodChanged();
     void settingsRequested();
     void noticeChanged();
     void modeChanged();
@@ -132,7 +140,7 @@ private:
     int m_favoritesRevision = 0;
     QString m_mode;
     QString m_query;
-    PortalPaste *m_paste;
+    Paster *m_paste;
     GifFetcher *m_fetcher;
     /** Holds the close-and-paste back while a pick's Shift or Ctrl is still down. */
     ReleaseWait *m_release;

@@ -72,7 +72,9 @@ void PortalPaste::prepare()
 void PortalPaste::createSession()
 {
     setStep(Step::Creating);
-    request(QStringLiteral("CreateSession"), {}, {{QStringLiteral("session_handle_token"), QStringLiteral("memepick")}});
+    // Never reused: a session given up on while it was being created may still exist.
+    const QString token = QStringLiteral("memepick%1").arg(m_requestCount);
+    request(QStringLiteral("CreateSession"), {}, {{QStringLiteral("session_handle_token"), token}});
 }
 
 void PortalPaste::paste()
@@ -84,6 +86,16 @@ void PortalPaste::paste()
     qCInfo(lcPaste) << "paste requested before the portal session is ready; it will follow once it is";
     m_pasteWanted = true;
     prepare();
+}
+
+void PortalPaste::release()
+{
+    m_reopenWanted = false;
+    if (m_step == Step::Idle) {
+        return;
+    }
+    closeSession();
+    dropSession();
 }
 
 void PortalPaste::request(const QString &method, const QList<QVariant> &leadingArguments, QVariantMap options)
@@ -200,6 +212,9 @@ void PortalPaste::dropSession()
 
 void PortalPaste::closeSession()
 {
+    if (m_session.path().isEmpty()) {
+        return;
+    }
     QDBusConnection::sessionBus().send(
         QDBusMessage::createMethodCall(portalService, m_session.path(), QStringLiteral("org.freedesktop.portal.Session"), QStringLiteral("Close")));
 }

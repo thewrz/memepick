@@ -9,6 +9,7 @@ Categories=Qt;KDE;Utility;
 DBusActivatable=true
 StartupNotify=false
 X-KDE-Shortcuts=Meta+Shift+G
+X-KDE-Wayland-Interfaces=org_kde_kwin_fake_input
 Actions=Settings;
 
 [Desktop Action Settings]
