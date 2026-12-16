@@ -2,11 +2,9 @@ qt_add_executable(memepick
     emojimodel.cpp
     favoritesmodel.cpp
     gifmodel.cpp
-    logging.cpp
     main.cpp
     mediamodel.cpp
     picker.cpp
-    portalpaste.cpp
     settings.cpp
     thumbnailcache.cpp
     thumbnailprovider.cpp

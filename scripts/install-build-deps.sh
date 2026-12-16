@@ -12,14 +12,14 @@ arch | cachyos | endeavouros | manjaro)
         base-devel cmake ninja extra-cmake-modules \
         qt6-base qt6-declarative qt6-multimedia \
         kcoreaddons kconfig kdbusaddons kio kfilemetadata \
-        kirigami layer-shell-qt
+        kirigami layer-shell-qt dbus
     ;;
 fedora)
     dnf install -y \
         gcc-c++ cmake ninja-build extra-cmake-modules \
         qt6-qtbase-devel qt6-qtdeclarative-devel qt6-qtmultimedia-devel \
         kf6-kcoreaddons-devel kf6-kconfig-devel kf6-kdbusaddons-devel kf6-kio-devel \
-        kf6-kfilemetadata-devel kf6-kirigami layer-shell-qt
+        kf6-kfilemetadata-devel kf6-kirigami layer-shell-qt dbus-daemon
     ;;
 opensuse-tumbleweed)
     zypper --non-interactive install \
@@ -28,7 +28,7 @@ opensuse-tumbleweed)
         qt6-widgets-devel qt6-dbus-devel qt6-network-devel qt6-test-devel qt6-quickcontrols2-devel \
         qt6-quicktest-devel \
         kf6-kcoreaddons-devel kf6-kconfig-devel kf6-kdbusaddons-devel kf6-kio-devel \
-        kf6-kfilemetadata-devel kf6-kirigami-imports layer-shell-qt6-imports
+        kf6-kfilemetadata-devel kf6-kirigami-imports layer-shell-qt6-imports dbus-1-daemon
     ;;
 debian | ubuntu)
     apt-get update
@@ -39,7 +39,7 @@ debian | ubuntu)
         libkf6filemetadata-dev \
         qml6-module-org-kde-kirigami qml6-module-org-kde-layershell \
         qml6-module-qtquick-effects qml6-module-qtquick-dialogs qml6-module-qt-labs-qmlmodels \
-        qml6-module-qtmultimedia qml6-module-qttest
+        qml6-module-qtmultimedia qml6-module-qttest dbus-daemon
     ;;
 *)
     echo "install-build-deps.sh: no package list for '$ID' yet; see README for what is needed" >&2
