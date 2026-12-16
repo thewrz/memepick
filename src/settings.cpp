@@ -2,6 +2,7 @@
 
 #include <KConfigGroup>
 #include <KSharedConfig>
+#include <kconfig_version.h>
 
 #include <QStandardPaths>
 
@@ -15,6 +16,16 @@ KConfigGroup general()
 KConfigGroup portalState()
 {
     return KSharedConfig::openStateConfig()->group(QStringLiteral("Portal"));
+}
+
+/** Writes to disk before returning, so a setting survives whatever happens to the process next. */
+void save(KConfigGroup &group)
+{
+#if KCONFIG_VERSION >= QT_VERSION_CHECK(6, 33, 0)
+    group.syncNow();
+#else
+    group.sync();
+#endif
 }
 }
 
@@ -33,7 +44,7 @@ void Settings::setDirectories(const QStringList &directories)
     KConfigGroup group = general();
     group.writePathEntry("Directories", directories);
     group.deleteEntry("Directory");
-    group.sync();
+    save(group);
 }
 
 QString Settings::configFilePath()
@@ -50,7 +61,7 @@ void Settings::setRestoreToken(const QString &token)
 {
     KConfigGroup group = portalState();
     group.writeEntry("RestoreToken", token);
-    group.sync();
+    save(group);
 }
 
 QString Settings::gifForm()
@@ -62,7 +73,7 @@ void Settings::setGifForm(const QString &form)
 {
     KConfigGroup group = general();
     group.writeEntry("GifForm", form);
-    group.sync();
+    save(group);
 }
 
 bool Settings::gifUnfiltered()
@@ -74,7 +85,7 @@ void Settings::setGifUnfiltered(bool unfiltered)
 {
     KConfigGroup group = general();
     group.writeEntry("GifUnfiltered", unfiltered);
-    group.sync();
+    save(group);
 }
 
 QString Settings::gifKey()
@@ -86,5 +97,5 @@ void Settings::setGifKey(const QString &key)
 {
     KConfigGroup group = KSharedConfig::openStateConfig()->group(QStringLiteral("Gif"));
     group.writeEntry("KlipyKey", key);
-    group.sync();
+    save(group);
 }
